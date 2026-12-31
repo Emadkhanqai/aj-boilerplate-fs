@@ -20,11 +20,12 @@ No business question about the change is still open. An open question means "par
 
 ## 2. The full suite is green in CI on the exact commit
 
-Every workflow green: build with warnings as errors, format verification, lint, unit tests,
+Every workflow that `eng/verify.sh` runs is green: build with warnings as errors, format verification, lint, unit tests,
 integration tests, architecture tests, E2E, dependency vulnerability scanning, secret scanning, and code
 scanning. The run is for **this** commit (`eng/verify.sh <sha>`), and every attempt on it counts: a red
 one is explained, not re-run until it goes away. Locally you run the fast checks and the affected tests
-([policy](../.claude/standards/git-approval-policy.md)).
+([policy](../.claude/standards/git-approval-policy.md)). The container image scan (`supply-chain.yml`) runs on the
+pull request, and must be green there too.
 
 Aim for **≥80% coverage on new code**. SonarQube is optional; where the project switched it on, there are
 **zero new Blocker, Critical, or Major findings**.

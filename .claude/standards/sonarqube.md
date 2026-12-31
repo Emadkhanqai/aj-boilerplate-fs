@@ -26,7 +26,8 @@ unconfigured server blocks the push, because "could not evaluate" is not "passed
 A variable written in front of the command (`SONAR_GATE=1 git push`) does not reach the hook. The hook
 runs in Claude Code's environment, before the command does.
 
-The hook guards pushes made from an agent session. It does not see a push typed in a terminal.
+The hook guards pushes made from an agent session. It does not see a push typed in a terminal,
+nor the `verify/` branch that `eng/verify.sh` publishes: scan first if the code must not leave unscanned.
 
 > **This boilerplate targets SonarQube Community Build — the free, self-hosted edition.**
 > Everything below works on a server you can start in one `docker run`, with no licence and no

@@ -37,7 +37,7 @@ A prioritised findings list, most severe first. Distinguish **blockers** from **
 reference `file:line` for each. State plainly what rule each finding violates.
 
 Do not approve a push while any correctness, security, or architecture blocker is open. Your review
-replaces neither the full CI run on the commit nor the human review.
+replaces neither the full-suite run on the commit nor the human review.
 
 ## Related
 

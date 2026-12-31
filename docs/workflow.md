@@ -89,16 +89,16 @@ design:
 ```mermaid
 flowchart LR
   subgraph P["PROBABILISTIC — judgement, may vary run to run"]
-    STD["standards/ · 28 files<br/>what good looks like"]
-    CMD["commands/ · 9 slash commands<br/>the procedure to follow"]
-    AGT["agents/ · 10 subagents<br/>who does which kind of work"]
-    WF["workflows/ · 7 procedures<br/>the long-form reasoning"]
-    TPL["templates/ · 6 starting points"]
-    SKL["skills/ · 3 skills<br/>acceptance criteria · tracker agent"]
+    STD["standards/<br/>what good looks like"]
+    CMD["commands/ · slash commands<br/>the procedure to follow"]
+    AGT["agents/ · subagents<br/>who does which kind of work"]
+    WF["workflows/ · procedures<br/>the long-form reasoning"]
+    TPL["templates/ · starting points"]
+    SKL["skills/<br/>acceptance criteria · tracker agent"]
   end
 
   subgraph D["DETERMINISTIC — fires every time, identical every time"]
-    HOOK["hooks/ · 9 shell scripts<br/>exit 2 blocks the tool call"]
+    HOOK["hooks/ · shell scripts<br/>exit 2 blocks the tool call"]
     PERM["settings.json permissions<br/>deny · ask · allow"]
     CI["GitHub Actions<br/>backend-ci · frontend-ci · deploy"]
     ARCH["architecture tests<br/>compiled-reference assertions"]
@@ -124,7 +124,7 @@ depend on an agent remembering it."*
 
 ### The hooks, and exactly when they fire
 
-Nine hooks are wired in `.claude/settings.json`. They degrade gracefully when a tool is missing
+The hooks are wired in `.claude/settings.json`. They degrade gracefully when a tool is missing
 and are safe to run by hand.
 
 | Hook | Event | Blocks? | What it does |
@@ -197,11 +197,11 @@ same way:
   commands, `npm`/`npx nx`, read-only git, and ordinary file inspection.
 
 The prompt on `git push` decides whether a human has agreed to publish. Whether the code is good is
-decided elsewhere: by the full CI run on the commit, and by the human review.
+decided elsewhere: by the full-suite run on the commit, and by the human review.
 
 ### Which agent does what
 
-Ten subagent definitions live in `.claude/agents/`. They are prose — descriptions of a role and
+The subagent definitions live in `.claude/agents/`. They are prose — descriptions of a role and
 the standards it must apply — so an agent is a way of *loading the right context*, not a sandbox.
 
 | Agent | Stage it serves | Role |

@@ -357,8 +357,11 @@ All three share `.claude/`, `docs/`, `.gitignore`, and `.editorconfig`.
 
 ## CI configuration
 
-**Before you open a pull request, run `eng/verify.sh`.** It runs the full CI on your exact commit and says
-whether it passed. That, versions, and how one image travels from dev to production are described in
+**Before you open a pull request, run `eng/verify.sh`.** It runs the build, test and audit workflows on
+your exact commit and says whether they passed. It does not run `supply-chain.yml`, whose container image scan
+runs on the pull request.
+
+This gate, versions, and how one image travels from dev to production are described in
 [docs/ci-gate-and-releases.md](docs/ci-gate-and-releases.md).
 
 The workflows in `.github/workflows/` need the following repository settings. They are **not**

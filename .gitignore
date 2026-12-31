@@ -99,6 +99,9 @@ pnpm-debug.log*
 # ---- Python scripts and the tracker agent's working state ----
 __pycache__/
 .jira-agent/
+# Filled-in copies of the two templates: they name your projects, people and boards.
+jira-agent.config.json
+promotion-gap.config.json
 
 # ---- Test output (frontend) ----
 test-results/

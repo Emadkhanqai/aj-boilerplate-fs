@@ -323,7 +323,7 @@ What stays your job:
 
 - [ ] Set the API's `Keycloak__ValidIssuer`, `Keycloak__JwksUri` and `Keycloak__ClientId` to the
       values for your client.
-- [ ] If USP's Keycloak serves its JWKS only over internal http, the API refuses to start outside
+- [ ] If the identity provider serves its keys (JWKS) only over http inside a private network, the API refuses to start outside
       Development until you set `Keycloak__AllowInsecureJwksTransport=true`. Do that only with a
       written, dated reason; the API then logs a warning on every start.
 - [ ] Keep the role names in this repository aligned with the client roles USP issues.

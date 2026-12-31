@@ -45,4 +45,4 @@ Review the working changes before proposing a push.
 
 Prioritised findings, most severe first, each with `file:line` and marked **blocker** or
 **nit**. Do not approve a push while any correctness, security, or architecture blocker is
-open. A clean review does not replace the full CI run on the commit, or the human review.
+open. A clean review does not replace the full-suite run on the commit, or the human review.

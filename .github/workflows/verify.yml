@@ -1,6 +1,7 @@
 name: Verify
 
-# The full CI on one exact commit, BEFORE it is proposed for main. Nothing is deployed from here.
+# The build, test and audit workflows on one exact commit, BEFORE it is proposed for main. Nothing is
+# deployed from here. supply-chain.yml (the container image scan) is NOT called: it runs on the pull request.
 #
 # eng/verify.sh pushes the commit to verify/<12-character sha>, waits for this workflow, reports it
 # and deletes the branch. A pull request with exactly that content then skips its build and test

@@ -10,7 +10,7 @@ Copy this to `docs/adr/<NNN>-<short-title>.md`.
 
 What problem or decision is this? What constraints apply — the spec in `docs/specs/`, the
 standards in `.claude/standards/`, the non-negotiable rules (migration-based schema, push
-approval, the full CI run), and the `CLOUD_PROVIDER` switch?
+approval, the full-suite run in CI), and the `CLOUD_PROVIDER` switch?
 
 State the forces honestly, including the ones pulling the other way.
 

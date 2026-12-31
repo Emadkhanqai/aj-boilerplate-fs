@@ -35,7 +35,8 @@ When the config is missing:
 5. Run both scripts. They refuse a config that is not filled in.
 6. Offer [`settings.snippet.json`](settings.snippet.json), extra hard blocks. Merging it is the user's decision.
 
-The config names people and boards. Commit it to a private repository only. `state_dir` is not committed.
+The config names people and boards. `.gitignore` lists it; to share it, remove that line,
+in a private repository only. `state_dir` is not committed.
 
 ## 1. Read the board
 

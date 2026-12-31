@@ -140,7 +140,7 @@ pattern set that covers the common cases.
 
 ## The hooks — what fires, and when
 
-All nine consume the hook JSON payload on stdin, degrade gracefully when a tool is not
+They all consume the hook JSON payload on stdin, degrade gracefully when a tool is not
 installed, and are safe to run by hand. Eight of them parse it; `model-routing.sh` only drains
 it, because its output is the same on every prompt and parsing would buy a dependency for
 nothing.

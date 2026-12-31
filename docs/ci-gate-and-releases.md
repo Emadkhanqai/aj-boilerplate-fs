@@ -48,6 +48,8 @@ every run and every failing job, and deletes the branch. Nothing is deployed.
 
 - **It pushes a branch.** Any rule your team has about approving pushes applies to it.
 - **It does not replace the pull request.** Review by a person stays the way into `main`.
+- **It does not scan the container images.** `supply-chain.yml` does, on the pull request, so a commit can pass here
+  and still be stopped there.
 - **On your machine, run only the tests your change affects.** The full suite is CI's job.
 - **An earlier red attempt on the same commit is reported**, even when this one is green. The same code
   red once and green once is a flaky test. Find it.
@@ -199,7 +201,7 @@ These are properties of the Deploy workflow as it was, and are not changed here:
 
 | Script | Decides |
 |---|---|
-| `eng/verify.sh` | did the full CI pass on this exact commit |
+| `eng/verify.sh` | did the build, test and audit workflows pass on this exact commit |
 | `eng/already_verified.py` | may a pull request skip its build and tests |
 | `eng/release-version.py` | is `VERSION` valid; what is baked into an image |
 | `eng/release-version-guard.sh` | may this commit be built under this version |

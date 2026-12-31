@@ -23,8 +23,9 @@ strictly, an image nobody had tested.
 
 ## Decision
 
-1. **`eng/verify.sh` runs the whole of CI on one exact commit before it is proposed**, by pushing it to a
-   temporary `verify/` branch. It passes only if every run that push created succeeded, and no run at all is a
+1. **`eng/verify.sh` runs the build, test and audit workflows on one exact commit before it is
+   proposed**, by pushing it to a temporary `verify/` branch. The container image scan (`supply-chain.yml`) is not
+   part of it and runs on the pull request. It passes only if every run that push created succeeded, and no run at all is a
    failure. The `Verify` workflow *calls* the CI workflows, so there is no second copy to drift.
 2. **A pull request with exactly the verified content does not run the build and tests again.** Any doubt runs
    them. Audits and scans always run, and `main` always runs everything.

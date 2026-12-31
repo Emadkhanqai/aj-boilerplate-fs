@@ -1,6 +1,6 @@
 ---
 name: quality-gate
-description: Runs the local pre-push gate (build, format, lint, typecheck, unit, architecture and affected tests, audits) and certifies a commit as ready for the full CI run. SonarQube only where the project switched it on. Never pushes.
+description: Runs the local pre-push gate (build, format, lint, typecheck, unit, architecture and affected tests, audits) and certifies a commit as ready for the full-suite run in CI. SonarQube only where the project switched it on. Never pushes.
 ---
 
 # Agent: Quality Gate

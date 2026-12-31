@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Run the full CI on one exact commit BEFORE it is proposed for the main branch, and say plainly whether it passed.
+# Run the build, test and audit workflows on one exact commit BEFORE it is proposed for the main branch, and say
+# plainly whether they passed. supply-chain.yml (the container image scan) is not one of them: it runs on the pull request.
 # See docs/ci-gate-and-releases.md.
 #
 #   eng/verify.sh [<sha-or-ref>]        default: HEAD
