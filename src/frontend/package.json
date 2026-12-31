@@ -87,6 +87,7 @@
       "apps/web/public"
     ]
   },
+  "//overrides": "Security pins. The last four (added 2026-12-31) are OUTSIDE the range the packages that pull them in declare, so nothing upstream tests the combination; our lint, unit tests, production build and Playwright suite do. They are build and dev-server tooling: no code of theirs is in the built app. `beasties` comes from @angular/build (critical CSS at build time; clears css-select, domutils and htmlparser2). `http-proxy-middleware` comes from @angular-devkit/build-angular and webpack-dev-server. `websocket-driver` comes from sockjs and faye-websocket under webpack-dev-server. `tar` comes from pacote and node-gyp under @angular/cli. When to drop: the first three at the move to Angular 22 (as of 2026-12-31 its tooling asks for http-proxy-middleware 4, and its webpack-dev-server no longer uses sockjs); `tar` when pacote asks for 8. In every case the test is the same: delete the entry, run `npm install`, and keep it deleted only if `npm audit --audit-level=high` still passes.",
   "overrides": {
     "less": "^4.9.0",
     "@nx/webpack": "23.3.3",
@@ -94,6 +95,10 @@
     "@nx/rspack": "23.3.3",
     "brace-expansion": "^5.0.9",
     "postcss": "^8.5.25",
-    "undici": "^7.29.0"
+    "undici": "^7.29.0",
+    "beasties": "^0.5.7",
+    "http-proxy-middleware": "^4.2.2",
+    "websocket-driver": "^0.8.3",
+    "tar": "^8.2.1"
   }
 }

@@ -132,6 +132,13 @@ wrote has to change; read *Breaking* and *Upgrade steps* before you take it.
 ### Security
 
 - The harness refuses to read, remove or re-share a stored secret value.
+- **`npm audit --audit-level=high` passes again.** Advisories published after 1.0.0 (2 critical, 10 high) had
+  turned that CI job red without any change here. Four entries in `overrides` in `src/frontend/package.json` (`beasties`,
+  `http-proxy-middleware`, `websocket-driver`, `tar`) and a refreshed lockfile clear them. **These versions are
+  outside what some of the build tools declare**, because the declared ranges have no fixed version. All four
+  are build and dev-server tooling; none of their code is in the built app. `"//overrides"` in the same file
+  says who pulls each one in and when to drop it. *If you ignore this:* your own audit job is red. Moderate
+  advisories remain in the same tooling and are below the threshold.
 
 ### Fixed
 
