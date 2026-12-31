@@ -68,7 +68,7 @@ authenticated business API — treat it as such in every review.
 - **Sanitize free text where displayed** (defence in depth against stored XSS).
 - **Audit all business-critical actions** (append-only).
 - **Review OWASP risks during code review** ([`../commands/review.md`](../commands/review.md))
-  and **fix every SonarQube Blocker/Critical/Major before push**
+  and, where the project uses SonarQube, fix every Blocker/Critical/Major
   ([`sonarqube.md`](sonarqube.md)).
 
 ## Related

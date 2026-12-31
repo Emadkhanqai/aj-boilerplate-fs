@@ -55,7 +55,7 @@ OnPush, signals-based PrimeNG component wired to generated types. Start from it.
 
 ## Definition of done
 
-`npx nx run-many -t lint typecheck test build` green; generated types match the current
+`npx nx run-many -t lint test build && npm run typecheck` green; generated types match the current
 OpenAPI; all four data states handled; axe-core clean on new UI; at least one Playwright
 journey per new route; role-aware UI backed by real server-side checks; no duplicated DTOs —
 **and no push without approval.**

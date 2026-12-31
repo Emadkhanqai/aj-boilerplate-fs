@@ -1,10 +1,12 @@
 ---
-description: Run SonarQube and enforce zero Blocker/Critical/Major before a push may be proposed.
+description: Optional. Run SonarQube on request and require zero Blocker/Critical/Major. Off by default.
 ---
 
 # /quality-gate
 
-The focused SonarQube gate. Assumes build and tests are already green — if they are not, run
+The SonarQube gate, **run on request** or in a project that switched it on (`SONAR_GATE=1`). It is not
+part of the normal push flow — see
+[`../standards/git-approval-policy.md`](../standards/git-approval-policy.md). Assumes build and tests are already green — if they are not, run
 [`/qa`](qa.md) first.
 
 Targets **SonarQube Community Build** (free, self-hosted). Community analyses one branch — the
@@ -39,12 +41,12 @@ default branch — so no step below names a branch or a pull request.
 
 ## Rules
 
-- **Blocker / Critical / Major must be zero before any push.** Fix → rebuild → rescan →
+- **Blocker / Critical / Major must be zero for this gate to pass.** Fix → rebuild → rescan →
   repeat. Minor / Info are triaged.
 - Coverage on new code ≥80%.
 - **Do not suppress an issue to pass the gate** without explicit user approval and a recorded
   reason. `// NOSONAR`, "won't fix", and narrowing the scanned scope all count as suppression.
 - If the server is unreachable, the gate has **not** passed. Say so — do not proceed as if it
-  had. `SONAR_GATE_SKIP=1` exists only for first-run bootstrap and is a tech-lead decision.
+  had.
 
 See [`../standards/sonarqube.md`](../standards/sonarqube.md).

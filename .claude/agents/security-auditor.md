@@ -35,7 +35,8 @@ you never push.
    untrusted input, no shell interpolation of user data.
 8. **Supply chain** — no unvetted or unpinned dependency; `dotnet list package --vulnerable`
    and `npm audit` clean of high severity.
-9. **SonarQube security hotspots and vulnerabilities** — Blocker/Critical/Major block the push.
+9. **SonarQube security hotspots and vulnerabilities**, where the project uses it — every hotspot has a
+   recorded decision; Blocker/Critical/Major block.
 
 Work from [`../standards/owasp-security.md`](../standards/owasp-security.md),
 [`../standards/security.md`](../standards/security.md), and

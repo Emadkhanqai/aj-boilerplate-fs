@@ -39,8 +39,10 @@ Derive the list from the spec in `docs/specs/` — not from intuition. For every
 - No test depends on another test's leftovers, on wall-clock time (inject `IClock`), or on
   execution order.
 - One reason to fail per test; name it for the behaviour under test.
-- **Tests must pass before the SonarQube scan and before any push.** Coverage on new code
-  ≥80%.
+- **Show a test failing for the right reason before you quote it passing**
+  ([`../standards/testing.md`](../standards/testing.md#trusting-a-result)).
+- Fast tests and the affected slow ones pass before a push is proposed; the full suite passes in CI
+  before the change lands. Coverage on new code: aim for ≥80%.
 
 ## Related
 

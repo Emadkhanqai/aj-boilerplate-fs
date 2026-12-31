@@ -1,77 +1,69 @@
 # Workflow: Pre-Push Quality Gate
 
 > **Model routing (do first):** see [`../model-routing.md`](../model-routing.md). Final review
-> judgement → frontier tier; the static-analysis *fixes* it produces → workhorse tier.
+> judgement → frontier tier; the *fixes* it produces → workhorse tier.
 
-**Mandatory before every push.** The slash-command form is
-[`/pre-push`](../commands/pre-push.md); the full local sweep is
-[`/qa`](../commands/qa.md).
+**Run before every push is proposed.** The slash-command form is
+[`/pre-push`](../commands/pre-push.md); the local sweep is [`/qa`](../commands/qa.md).
 
-The [`sonar-pre-push`](../hooks/sonar-pre-push.sh) hook enforces the SonarQube half of this
-automatically — it is a gate, not a reminder.
+The work is split: **locally** the fast checks and the affected tests, **in CI** the full suite on the
+exact commit. The policy and its reasons are in
+[`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).
 
-## Steps (stop and fix on the first hard failure)
+## 1. Locally (stop and fix on the first hard failure)
 
 ```bash
-# 1. Understand the change
+# Understand the change
 git status
 git diff --stat
 
-# 2. Backend
+# Backend
 cd src/backend
 dotnet restore
 dotnet build --no-incremental          # zero errors; warnings are errors
 dotnet format --verify-no-changes      # style gate
-dotnet test                            # unit + integration + architecture
+dotnet test tests/AjBoilerplate.UnitTests
+dotnet test tests/AjBoilerplate.ArchitectureTests
+dotnet test tests/AjBoilerplate.IntegrationTests --filter "FullyQualifiedName~<AffectedClass>"
 dotnet list package --vulnerable --include-transitive
 
-# 3. Frontend
+# Frontend
 cd ../frontend
-npx nx run-many -t lint typecheck test build
-npx nx e2e web-e2e                     # when a route or journey changed
+npx nx run-many -t lint test build     # the build also checks the templates
+npm run typecheck
+npx nx e2e web-e2e -- <affected>.spec.ts
 npm audit --audit-level=high
 
-# 4. Secrets
+# Secrets
 gitleaks detect --no-banner --redact
-
-# 5. SonarQube
-dotnet sonarscanner begin \
-  /k:"$SONAR_PROJECT_KEY" \
-  /d:sonar.host.url="$SONAR_HOST_URL" \
-  /d:sonar.token="$SONAR_TOKEN" \
-  /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
-dotnet build --no-incremental
-dotnet test --collect:"XPlat Code Coverage"
-dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 ```
 
-Never add `sonar.branch.name` or `sonar.pullrequest.*` to that scanner call. This boilerplate
-targets **SonarQube Community Build**, which analyses one branch — the default branch — and
-rejects both. Branch and pull-request analysis start at Developer Edition.
+For each gate you will quote, first plant a mistake it should catch, show the failure, restore and
+rerun ([`../standards/testing.md`](../standards/testing.md#trusting-a-result)).
 
-## Reading the SonarQube result
+**SonarQube is optional and off by default.** Run [`/quality-gate`](../commands/quality-gate.md) only
+when the project switched it on (`SONAR_GATE=1`) or the user asked. Where it is on, the
+[`sonar-pre-push`](../hooks/sonar-pre-push.sh) hook blocks the push until it passes.
 
-Prefer the SonarQube MCP tools:
+## 2. Ask
 
-- `get_project_quality_gate_status`
-- `search_sonar_issues_in_projects` filtered to `BLOCKER,CRITICAL,MAJOR`
-- `search_security_hotspots`
+Report the results, say what was not run, and ask for approval. `eng/verify.sh` publishes the commit
+to a temporary branch, so it is a push and needs the same approval.
 
-Call each with **no `branch` and no `pullRequest` argument**. Omitting both queries the
-default-branch analysis, which on Community Build is the only one there is.
+## 3. In CI
 
-**There is no pull-request decoration.** Sonar findings will never appear as PR comments —
-that is a paid-edition feature this repository does not use. This local gate is what catches
-them, before the code ever leaves the machine; CI re-analyses the default branch after merge.
-See [`../standards/sonarqube.md`](../standards/sonarqube.md).
+```bash
+eng/verify.sh <sha>      # the full suite on that exact commit (.github/workflows/verify.yml)
+```
+
+It exits 0 only when every run for the commit succeeded; no run at all is a failure. If any attempt was
+red, find out why before going on, even when a later one is green. Then open the pull request.
 
 ## Gate rule
 
-- **Any open Blocker / Critical / Major → the push is BLOCKED.** Fix, rerun build and tests,
-  rerun the scanner, repeat until zero remain.
-- Coverage on new code ≥80%.
-- Minor / Info → triage and record; not blocking.
-- **Never suppress an issue to pass the gate** without explicit approval and a recorded reason.
+- **Any red check blocks landing**, locally or in CI.
+- **Never suppress an issue to pass a gate** without explicit approval and a recorded reason.
+- A new commit on the branch is a new commit to verify.
 
 ## Documentation check
 
@@ -82,8 +74,10 @@ report rather than ignoring it.
 
 ## After the gate is green
 
-1. Produce a gate report: git status, build, format, tests, frontend results, dependency
-   audit, secret scan, SonarQube status, remaining risks.
-2. Suggest a commit message.
-3. **Ask the user for explicit approval to push.** Approval is per-push and non-transferable —
-   see [`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).
+1. The gate report: git status, build, format, tests and their filters, frontend results, dependency
+   audit, secret scan, SonarQube if it ran, the CI run for the commit, what was not checked, and the
+   remaining risks.
+2. [`/review`](../commands/review.md), then a human review. Both are mandatory and a green gate
+   replaces neither.
+3. **Every push needs its own explicit approval.** It does not carry over — see
+   [`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).

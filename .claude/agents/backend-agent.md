@@ -33,7 +33,8 @@ canonical backend role; for deep implementation detail it composes with
 [`../standards/testing.md`](../standards/testing.md)
 
 The requirement you are building comes from the spec in `docs/specs/`. If the spec is silent
-on a behaviour, ask — do not invent a business rule.
+on a behaviour, ask — do not invent a business rule
+([`../standards/business-rules.md`](../standards/business-rules.md)).
 
 **Workflows:** [`new-feature.md`](../workflows/new-feature.md) ·
 [`api-change.md`](../workflows/api-change.md) ·
@@ -69,6 +70,6 @@ on a behaviour, ask — do not invent a business rule.
 
 ## Definition of done
 
-`dotnet restore && dotnet build` (warnings as errors) and `dotnet test` all green, architecture
-tests pass, any schema change shipped as a reviewed migration, OpenAPI updated, SonarQube at
-zero Blocker/Critical/Major — **before any push is proposed. Never push without approval.**
+`dotnet restore && dotnet build` (warnings as errors), unit and architecture tests and the affected
+integration tests all green, any schema change shipped as a reviewed migration, OpenAPI updated —
+**before any push is proposed. Never push without approval.** The full suite runs in CI.

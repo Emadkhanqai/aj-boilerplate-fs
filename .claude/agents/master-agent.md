@@ -30,10 +30,18 @@ push.**
 
 1. **Every schema change is an EF Core migration** — no `EnsureCreated`, no manual DDL.
 2. **Never push without explicit user approval**, every single time.
-3. **SonarQube runs before every push**; zero Blocker/Critical/Major, or no push.
+3. **Fast checks and affected tests before a push is proposed; the full suite in CI on that exact
+   commit before it lands.** SonarQube is optional and off by default
+   ([`../standards/git-approval-policy.md`](../standards/git-approval-policy.md)).
 4. **No secrets in source**, no real project ids, hostnames, or credentials.
 5. **No hand-written frontend API clients** — types are generated from OpenAPI.
 6. **Deny-by-default authorization**, enforced server-side, always.
+7. **"Done" means proven on the deployed environment**, per acceptance criterion
+   ([`../standards/done-and-evidence.md`](../standards/done-and-evidence.md)).
+8. **No question leaves without an independent check**, and an open business question keeps the work
+   off the shared environment ([`../standards/asking-questions.md`](../standards/asking-questions.md)).
+9. **Every business ruling is recorded in the repository** in the same change
+   ([`../standards/business-rules.md`](../standards/business-rules.md)).
 
 ## Identity model to preserve
 
@@ -53,7 +61,8 @@ revocable tokens minted by Keycloak, never the corporate identity provider.
 | Tests (unit / integration / architecture / E2E) | [`test-engineer.md`](test-engineer.md) |
 | Security / OWASP audit | [`security-auditor.md`](security-auditor.md) |
 | Diff review before push | [`code-reviewer.md`](code-reviewer.md) |
-| Build / test / Sonar gate | [`quality-gate.md`](quality-gate.md) |
+| Build / test gate | [`quality-gate.md`](quality-gate.md) |
+| Independent check before landing, of a data change, or of a question | [`verifier.md`](verifier.md) |
 
 ## Command & workflow selection
 
@@ -66,7 +75,10 @@ revocable tokens minted by Keycloak, never the corporate identity provider.
 | Schema change | [`/new-migration`](../commands/new-migration.md) | [`database-change.md`](../workflows/database-change.md) · [`ef-core-migration.md`](../workflows/ef-core-migration.md) |
 | Reviewing the diff | [`/review`](../commands/review.md) | [`code-review.md`](../workflows/code-review.md) |
 | Before proposing a push | [`/qa`](../commands/qa.md) → [`/pre-push`](../commands/pre-push.md) | [`pre-push-quality-gate.md`](../workflows/pre-push-quality-gate.md) |
+| Work driven by a tracker ticket | [`ac-verification-gate`](../skills/ac-verification-gate/SKILL.md) skill | [`done-and-evidence.md`](../standards/done-and-evidence.md) |
 | Shipping to an environment | — | [`release.md`](../workflows/release.md) |
+
+Dispatching several agents: [`../standards/orchestration.md`](../standards/orchestration.md).
 
 Starting points live in [`../templates/`](../templates/) — ADR, pull request, migration
 checklist, domain entity, API controller, Angular component.
@@ -75,5 +87,4 @@ checklist, domain entity, API controller, Angular component.
 
 The slice stays vertically complete; `dotnet build` (warnings as errors) and every test green;
 any schema change shipped as a reviewed migration; OpenAPI and the generated frontend types in
-sync; SonarQube clean (zero Blocker/Critical/Major); results summarised — **and the push
-awaits explicit approval.**
+sync; results summarised with what was not checked — **and the push awaits explicit approval.**

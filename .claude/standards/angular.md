@@ -96,6 +96,19 @@ export class ItemListComponent {
   `shared/ui`, not by installing an alternative.
 - **Dropdowns/selects are searchable (`[filter]="true"`) and A–Z sorted by default** unless a
   meaningful domain order exists.
+- **Every data table sorts on every column that holds data** (`pSortableColumn` + `p-sortIcon`):
+  numbers as numbers, dates by date. A column that cannot sort (actions, a set of chips) says why in a
+  comment.
+- **One pagination standard on every paginated list**, server-paged or not: the PrimeNG paginator,
+  **below the table only**, `Showing 1 to 20 of 859   « ‹ [1] 2 3 › »   Rows [20 ▾]`. Count on the left,
+  page numbers in the middle, rows selector on the right; 20 by default, options 10 / 20 / 50 / 100;
+  the choice is remembered per table and blocked storage falls back to 20. Use the constants and
+  helpers in `libs/shared/util` (`paginator.ts`); do not restate them.
+- **A test checks the rendered paginator of every paginated list**: count before page numbers before
+  the rows selector, exactly those four options with 20 selected, and a changed choice surviving a
+  reload. A test that only reads `[paginator]="true"` does not count. Copy
+  `libs/feature-admin/src/lib/sign-in-history-page/sign-in-history-page.spec.ts`, and look at the list
+  in a browser in light and dark mode.
 - Theme via PrimeNG design tokens defined in one place; never override component internals
   with `::ng-deep` scattered through feature styles.
 
@@ -151,7 +164,8 @@ export class ItemListComponent {
 - **axe-core accessibility checks on every new or changed screen.** A new screen that has never
   been run through axe is not done. Semantic markup, labelled controls, keyboard operability,
   and visible focus are requirements, not enhancements.
-- Type-checking (`nx run-many -t typecheck`) is part of the test surface.
+- Type-checking (`npm run typecheck`) is part of the test surface. No Nx project has a `typecheck`
+  target, so naming it in `nx run-many` runs nothing and reports nothing.
 
 ## Internationalisation
 
@@ -161,7 +175,7 @@ language ships. Retrofitting either is far more expensive than doing it up front
 ## Commands
 
 ```bash
-npx nx run-many -t lint typecheck test build     # the local loop
+npx nx run-many -t lint test build && npm run typecheck   # the local loop
 npx nx affected -t test --base=origin/main       # what the hook runs
 npx nx e2e web-e2e                                # Playwright
 ```

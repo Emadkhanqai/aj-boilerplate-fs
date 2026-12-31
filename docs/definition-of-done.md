@@ -7,22 +7,27 @@ credit, and there is no "done except for".
 
 ---
 
-## 1. The spec's acceptance criteria are demonstrably met, with test evidence in the pull request
+## 1. Every acceptance criterion is met, each with its own evidence
 
-Every acceptance criterion in the spec maps to at least one test, and that test's passing output
-is in the pull request. Not a claim that it passes — the output.
+Every acceptance criterion in the spec maps to at least one test, and that test's passing output is in
+the pull request. Not a claim that it passes — the output. The test asserts the outcome a user sees (the
+screen, the status, the stored row), not that a request was sent.
 
-A criterion with no test is not met. A test that has never been observed failing has not been
-shown to test anything.
+A criterion with no test is not met. A test that has never been observed failing has not been shown to
+test anything.
 
-## 2. All CI gates are green and SonarQube has passed
+No business question about the change is still open. An open question means "partly done".
+
+## 2. The full suite is green in CI on the exact commit
 
 Every workflow green: build with warnings as errors, format verification, lint, unit tests,
-integration tests, architecture tests, E2E where a journey changed, dependency vulnerability
-scanning, secret scanning, and code scanning.
+integration tests, architecture tests, E2E, dependency vulnerability scanning, secret scanning, and code
+scanning. The run is for **this** commit (`eng/verify.sh <sha>`), and every attempt on it counts: a red
+one is explained, not re-run until it goes away. Locally you run the fast checks and the affected tests
+([policy](../.claude/standards/git-approval-policy.md)).
 
-The quality gate specifically: **zero new Blocker, Critical, or Major findings** and **≥80%
-coverage on new code**. Minor and Info findings may be triaged, with the triage recorded.
+Aim for **≥80% coverage on new code**. SonarQube is optional; where the project switched it on, there are
+**zero new Blocker, Critical, or Major findings**.
 
 A red gate is not "nearly done" and is never merged with a follow-up ticket attached.
 
@@ -46,18 +51,19 @@ and must be able to explain any line of it.
 If nothing changed, nothing to do. Stale documentation is worse than none, because people
 believe it.
 
-## 5. Deployed to staging and smoke-tested
+## 5. Proven on staging, by the criterion's own scenario
 
-Merged is not deployed, and deployed is not working. The change is on staging, and someone has
-actually exercised the changed path there — the real journey, in a browser or against the real
-API, not a health check.
+Merged is not deployed, and deployed is not working. Read back from the running service that it is this
+version. Then follow the spec's own steps there, with its role and its data, and also leave and retry the
+screen the way a user would (reload, back, a second tab) where that could matter. Keep a screenshot or a
+response per criterion.
 
-Note what was smoke-tested and what the result was.
+Say what was checked, what the result was, and what was **not** checked.
 
 ## 6. No open critical or major findings
 
 Nothing critical or major is outstanding from any source: the quality gate, the AI review, the
-human review, security scanning, or the staging smoke test.
+human review, security scanning, or the check on staging.
 
 An open critical finding with a follow-up ticket is an open critical finding.
 
@@ -70,11 +76,11 @@ Copy this into the pull request description.
 ```markdown
 ## Definition of Done
 
-- [ ] 1. Every acceptance criterion met, with test output pasted below
-- [ ] 2. All CI gates green; quality gate passed (0 new Blocker/Critical/Major, ≥80% new-code coverage)
+- [ ] 1. Every acceptance criterion met, each with its own evidence below; no business question open
+- [ ] 2. Full suite green in CI on this exact commit (every attempt); SonarQube clean if this project uses it
 - [ ] 3. `/review` findings resolved AND a human has approved
 - [ ] 4. CLAUDE.md / ADR / OpenAPI + generated types updated, or confirmed unchanged
-- [ ] 5. Deployed to staging and smoke-tested — what was tested: ________
+- [ ] 5. Proven on staging by the criterion's own scenario — tested: ________ not checked: ________
 - [ ] 6. No open critical or major findings
 
 Spec: docs/specs/____
@@ -86,7 +92,8 @@ Evidence:
 ## What this is not
 
 It is not a suggestion, a stretch goal, or a target to hit on average. It is the bar for merging
-a single change.
+a single change. How to report anything short of it is in
+[`done-and-evidence.md`](../.claude/standards/done-and-evidence.md).
 
 It is also not a substitute for judgement. Meeting all six conditions does not make a bad design
 good. Review still has to ask whether this was the right thing to build.

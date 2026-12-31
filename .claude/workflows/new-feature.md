@@ -55,12 +55,15 @@ Update OpenAPI, refresh the snapshot in `docs/api/`, and regenerate the frontend
 ## 6. Verify locally
 
 ```bash
-cd src/backend  && dotnet build && dotnet test
-cd src/frontend && npx nx run-many -t lint typecheck test build
+cd src/backend
+dotnet build && dotnet test tests/AjBoilerplate.UnitTests && dotnet test tests/AjBoilerplate.ArchitectureTests
+dotnet test tests/AjBoilerplate.IntegrationTests --filter "FullyQualifiedName~<AffectedClass>"
+cd ../frontend
+npx nx run-many -t lint test build && npm run typecheck
 ```
 
 ## 7. Review & gate
 
 Run [`/qa`](../commands/qa.md), then [`/review`](../commands/review.md), then
-[`pre-push-quality-gate.md`](pre-push-quality-gate.md). Fix every Blocker/Critical/Major.
+[`pre-push-quality-gate.md`](pre-push-quality-gate.md). The full suite runs in CI.
 **Do not push without explicit approval.**

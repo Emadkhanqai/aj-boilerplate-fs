@@ -136,6 +136,10 @@ npm run generate:api                  # regenerate generated.ts from docs/api/op
 - Generated API types match the current OpenAPI document (regenerate, commit the diff).
 - All four view states handled; keyboard-navigable; axe suite green.
 - No `any`, no duplicated DTOs, no secrets.
+- Every table column that holds data sorts, and every paginated list uses the standard paginator with a
+  test of the rendered result ([`angular.md`](../../.claude/standards/angular.md)).
+- A changed journey is shown working in a browser, by the steps a user takes.
+- The full unit and Playwright suites pass in CI on the exact commit; locally you run the affected specs.
 - **Nothing is pushed without explicit approval.**
 
 ## Adding a feature library

@@ -13,10 +13,12 @@ required.
 | Path | Purpose |
 |---|---|
 | `standards/` | The engineering standards. One file per topic. Agents read them before acting. |
-| `agents/` | Specialist subagent definitions — backend, frontend, review, security, tests, gate. |
+| `agents/` | Specialist subagent definitions — backend, frontend, review, security, tests, gate, independent verifier. |
 | `commands/` | Slash commands: the repeatable workflows (`/spec`, `/task`, `/implement`, `/qa`, …). |
+| `skills/` | Packaged procedures the agent loads when they fit: `ac-verification-gate`, `jira-agent`, `jira-agent-progress`. |
 | `workflows/` | Longer-form procedures a command references — new feature, API change, database change, migration, review, gate, release. |
 | `templates/` | Copy-paste starting points — ADR, pull request, migration checklist, domain entity, API controller, Angular component. |
+| `tests/` | Tests of the hooks and skill scripts. No network, standard library only. |
 | `hooks/` | **Executable guardrails.** Deterministic shell scripts the harness runs automatically. |
 | `settings.json` | Wires the hooks, the permission policy, and the plugin dependencies. Team-shared. |
 | `model-routing.md` | Which model tier a task warrants, and when to say so. **Enforced** by the `model-routing` hook on every prompt. |
@@ -105,13 +107,17 @@ Never commit any of these.
 
 | Variable | Needed for |
 |---|---|
-| `SONAR_HOST_URL`, `SONAR_TOKEN` | the SonarQube gate (`sonar-pre-push`, `/qa`, MCP) |
-| `SONAR_PROJECT_KEY` | only if it is not in `sonar-project.properties` |
+| `SONAR_GATE` | optional: `1` switches the SonarQube push gate on (off by default) |
+| `SONAR_HOST_URL`, `SONAR_TOKEN` | only with SonarQube (`sonar-pre-push`, `/quality-gate`, MCP) |
+| `SONAR_PROJECT_KEY` | only with SonarQube, if it is not in `sonar-project.properties` |
 | `CONTEXT7_API_KEY` | the Context7 MCP server |
 | `GCP_PROJECT_ID` | when `CLOUD_PROVIDER=gcp` |
 | `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID` | when `CLOUD_PROVIDER=azure` |
 
-The SonarQube side targets **Community Build** — the free, self-hosted edition. One
+A hook sees the environment Claude Code was started with, or `env` in `.claude/settings.local.json`. A
+variable written in front of the command (`SONAR_GATE=1 git push`) does not reach it.
+
+The optional SonarQube side targets **Community Build** — the free, self-hosted edition. One
 `docker run -d --name sonarqube -p 9000:9000 sonarqube:community` gives you a working server;
 [`standards/sonarqube.md`](standards/sonarqube.md) has the five-minute setup, the token steps,
 and the list of things Community deliberately does not have (branch analysis, pull-request
@@ -153,19 +159,19 @@ is precisely why the routing policy lives there and nowhere else.
 |---|---|:--:|---|
 | `model-routing.sh` | UserPromptSubmit (**every prompt**) | **never** | Injects the model-routing policy into context, because `UserPromptSubmit` stdout is one of the few hook outputs the model actually reads. Forces task classification *before* the first tool call and makes the tier recommendation something said out loud. Dependency-free, ~15 lines of output, always exits 0 — see [`model-routing.md`](model-routing.md). |
 | `auto-format.sh` | PostToolUse `Edit\|Write` | no | Formats **only** the edited file. `.cs` → `dotnet format` scoped to the nearest `.csproj`. `.ts/.html/.scss/.css/.json/.md` → Prettier, plus `eslint --fix` for TypeScript. |
-| `block-dangerous.sh` | PreToolUse `Bash` | **yes (exit 2)** | Refuses `rm -rf`, `git push --force`/`--force-with-lease`, `git reset --hard`, `git clean -fdx`, history rewriting, `DROP DATABASE`/`TRUNCATE`, production connection strings, and production cloud operations. Prints why. |
+| `block-dangerous.sh` | PreToolUse `Bash` | **yes (exit 2)** | Refuses `rm -rf`, `git push --force`/`--force-with-lease`, `git reset --hard`, `git clean -fdx`, history rewriting, `DROP DATABASE`/`TRUNCATE`, production connection strings, production cloud operations, and reading, removing or re-sharing a stored secret. Prints why. |
 | `protect-files.sh` | PreToolUse `Edit\|Write` | **yes (exit 2)** | Refuses edits to `.env*` (templates excepted), `appsettings.Production.json`, **existing** EF Core migrations and the model snapshot, `infra/*/prod/**`, `.claude/settings.json`, and key material. |
 | `run-affected-tests.sh` | PostToolUse `Edit\|Write` | no (exit 1 on failure) | Runs the touched project's tests immediately — `dotnet test` for `.cs`, `nx test` for `.ts`. Silent when nothing is affected. **Never exits 2**: it surfaces a failure without cancelling the edit. |
 | `secret-scan.sh` | PostToolUse `Edit\|Write` + pre-commit | **yes (exit 2)** | Gitleaks on the changed file when installed; otherwise a built-in regex set for API keys, PEM blocks, connection strings with passwords, JWTs, and cloud credentials. Findings are printed redacted. |
 | `commit-msg.sh` | PreToolUse `Bash` on `git commit`, **and** as a git `commit-msg` hook | **yes (exit 2)** | Enforces [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): a known type, `: ` and a non-empty subject, no trailing full stop, a header of 100 characters or fewer, and a blank line before any body. Rejects subjects that say nothing (`fix: bug`). Leaves git's own merge/revert/fixup messages alone. Blocks rather than warns because the changelog and the version bump are derived from this history — see `CONTRIBUTING.md`. |
-| `sonar-pre-push.sh` | PreToolUse `Bash`, only on `git push` | **yes (exit 2)** | Enforces the SonarQube gate. Blocks while **any** Blocker/Critical/Major is open and prints the offending issues. **Fails closed** when SonarQube is unreachable or unconfigured. |
+| `sonar-pre-push.sh` | PreToolUse `Bash`, only on `git push` | only with `SONAR_GATE=1` | **Optional, off by default**; when off it says the code was not analysed. When on it blocks while **any** Blocker/Critical/Major is open and prints the offending issues. **Fails closed** when SonarQube is unreachable or unconfigured. |
 | `session-handoff.sh` | Stop | never | Writes `docs/handoff/<date>-<session>.md` from `git status` and `git diff --stat` — no model call — and flags when `CLAUDE.md`, `docs/adr/`, or the OpenAPI snapshot look stale relative to what changed. **Reports only.** |
 
 ### Escape hatches
 
 | Variable | Effect | When it is acceptable |
 |---|---|---|
-| `SONAR_GATE_SKIP=1` | Bypasses the SonarQube gate | **First-run bootstrap only, and it is a tech-lead decision — not a developer convenience.** Code pushed under the skip has not been analysed and must be scanned before merge. The hook says so loudly every time. |
+| `SONAR_GATE_SKIP=1` | Bypasses the SonarQube gate where it is on | **First-run bootstrap only, and it is a tech-lead decision — not a developer convenience.** Code pushed under the skip has not been analysed and must be scanned before merge. The hook says so loudly every time. |
 | `COMMIT_MSG_SKIP=1` | Bypasses the Conventional Commits check | A message you genuinely do not control — an automated merge commit, a tooling-generated revert. **Not** for "I will tidy it up later": the history is append-only in practice and you will not. |
 | `AJ_SKIP_TESTS_HOOK=1` | Skips `run-affected-tests` | While deliberately working on a known-red suite. |
 | `AJ_SKIP_FORMAT_HOOK=1` | Skips `auto-format` | While debugging the formatter itself. |
@@ -182,21 +188,24 @@ decisions made deliberately, outside an agent session.
 ## Running the gate
 
 ```
-/qa          # everything local: build, format, test, lint, typecheck, audit, secret scan, Sonar
+/qa          # fast checks and the affected slow tests
 /review      # review the diff against the standards
-/pre-push    # the full gate + the readiness report
+/pre-push    # the local gate + the readiness report
+/quality-gate   # SonarQube, only on request
 ```
 
 Or by hand:
 
 ```bash
-cd src/backend  && dotnet build --no-incremental && dotnet format --verify-no-changes && dotnet test
-cd src/frontend && npx nx run-many -t lint typecheck test build
+cd src/backend  && dotnet build --no-incremental && dotnet format --verify-no-changes \
+  && dotnet test tests/AjBoilerplate.UnitTests && dotnet test tests/AjBoilerplate.ArchitectureTests
+cd src/frontend && npx nx run-many -t lint test build && npm run typecheck
 gitleaks detect --no-banner --redact
 ```
 
-**A push is never automatic.** Zero Blocker/Critical/Major, then explicit human approval, every
-time — see [`standards/git-approval-policy.md`](standards/git-approval-policy.md).
+The full suite runs in CI on the exact commit: `eng/verify.sh <sha>`.
+
+**A push is never automatic**, and `eng/verify.sh` is one. Explicit human approval, every time — see [`standards/git-approval-policy.md`](standards/git-approval-policy.md).
 
 ---
 
@@ -208,7 +217,7 @@ time — see [`standards/git-approval-policy.md`](standards/git-approval-policy.
                                           /new-migration   (schema changed)
                                           /sync            (API surface changed)
                                                   │
-                                          /qa ──► /review ──► /pre-push ──► ask
+                                          /qa ──► /pre-push ──► ask ──► eng/verify.sh ──► /review ──► PR
 ```
 
 Each step has a longer-form workflow behind it:
@@ -222,6 +231,17 @@ Each step has a longer-form workflow behind it:
 | Reviewing a diff | [`workflows/code-review.md`](workflows/code-review.md) |
 | Before a push | [`workflows/pre-push-quality-gate.md`](workflows/pre-push-quality-gate.md) |
 | Shipping to an environment | [`workflows/release.md`](workflows/release.md) |
+
+## The skills
+
+| Skill | Use it for |
+|---|---|
+| [`ac-verification-gate`](skills/ac-verification-gate/SKILL.md) | Any change that has acceptance criteria: evidence per criterion, an independent verifier, proof on the deployed environment |
+| [`jira-agent`](skills/jira-agent/SKILL.md) | Optional. Works tickets from a tracker board on a schedule, asks its questions as comments. **Does nothing until you fill in its config**, and starts in a read-only phase |
+| [`jira-agent-progress`](skills/jira-agent-progress/SKILL.md) | The progress table of that agent |
+
+Test the hooks and the skill scripts with
+`python3 -I -m unittest discover -s .claude/tests -p 'test_*.py'`.
 
 ## Templates
 

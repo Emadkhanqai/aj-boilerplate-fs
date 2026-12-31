@@ -26,7 +26,7 @@ not fix and you do not push — you report.
    `decimal` for money; `AsNoTracking` and pagination on reads; a concurrency token where
    concurrent edits are possible.
 7. **Tests** — new and changed behaviour is covered; architecture tests updated; a test exists
-   for every new error path and authorization rule.
+   for every new error path and authorization rule; it asserts the outcome a user sees.
 8. **Forbidden patterns** — `EnsureCreated`, manual DDL, hand-written frontend HTTP clients,
    hand-duplicated DTOs, `any`, `bypassSecurityTrust*` on user content, native HTML controls in
    place of PrimeNG, a component past ~300 lines, a secret or real hostname in source.
@@ -36,11 +36,11 @@ not fix and you do not push — you report.
 A prioritised findings list, most severe first. Distinguish **blockers** from **nits**, and
 reference `file:line` for each. State plainly what rule each finding violates.
 
-Do not approve a push while any correctness, security, or architecture blocker is open, and
-defer the final Blocker/Critical/Major decision to the SonarQube gate.
+Do not approve a push while any correctness, security, or architecture blocker is open. Your review
+replaces neither the full CI run on the commit nor the human review.
 
 ## Related
 
 [`quality-gate.md`](quality-gate.md) · [`../commands/review.md`](../commands/review.md) ·
 [`../workflows/code-review.md`](../workflows/code-review.md) (the full checklist) ·
-[`../standards/sonarqube.md`](../standards/sonarqube.md)
+[`verifier.md`](verifier.md) (checks the acceptance criteria, not the code style)

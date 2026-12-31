@@ -102,7 +102,10 @@ In this order:
 3. **[`docs/auth/README.md`](auth/README.md)** — ten minutes, and it explains the part of this
    system that surprises people most: the browser holds no token.
 4. **`.claude/standards/`** — skim the index, read in full whichever standards cover what you
-   are about to touch.
+   are about to touch. Everyone reads
+   [`done-and-evidence.md`](../.claude/standards/done-and-evidence.md),
+   [`asking-questions.md`](../.claude/standards/asking-questions.md) and
+   [`git-approval-policy.md`](../.claude/standards/git-approval-policy.md).
 
 Note the hard rule while you are there: **never put a secret, connection string, token, or
 credential in `CLAUDE.md`, in a prompt, or in any other context file. Ever.**
@@ -117,7 +120,7 @@ Before you change anything, prove the baseline works on your machine.
 /qa
 ```
 
-Or the underlying commands, if you prefer to see them:
+`/qa` runs the affected slow tests only. The underlying commands, with the whole integration suite:
 
 ```bash
 dotnet build src/backend/AjBoilerplate.slnx -warnaserror
@@ -127,6 +130,8 @@ dotnet test  src/backend/tests/AjBoilerplate.ArchitectureTests
 dotnet test  src/backend/tests/AjBoilerplate.IntegrationTests
 cd src/frontend && npx nx affected -t lint,test,build
 ```
+
+This once, run the integration suite in full: you are testing the machine, not a change.
 
 **Everything must be green before you write a line of code.** If it is not, that is today's
 first task and your tech lead wants to know — a broken baseline on a new machine is usually a
@@ -143,7 +148,8 @@ a small endpoint. Then take it through
 - Write the spec from [the template](specs/TEMPLATE.md), even though the change is tiny. The
   point is the habit.
 - Write the failing test first, and watch it fail.
-- Run the full gate and paste the output into the pull request.
+- Run `/qa` (the fast checks and the affected tests) and paste the output into the pull request. Ask
+  before you push. The full suite runs in CI on your commit (`eng/verify.sh <sha>`).
 - Your tech lead pair-reviews it with you — walking through the code together, not approving it
   asynchronously. This review is the actual onboarding; the rest is setup.
 

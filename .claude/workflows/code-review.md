@@ -3,7 +3,7 @@
 > **Model routing (do first):** see [`../model-routing.md`](../model-routing.md). Final
 > pre-push / architecture review → frontier tier.
 
-Run before proposing a push, after the build and test gate, alongside SonarQube. The
+Run before proposing a push, after the build and test gate. The
 slash-command form is [`/review`](../commands/review.md); the agent form is
 [`../agents/code-reviewer.md`](../agents/code-reviewer.md).
 
@@ -24,6 +24,7 @@ slash-command form is [`/review`](../commands/review.md); the agent form is
 **Correctness**
 - [ ] Implements what the spec in `docs/specs/` actually says — and only that.
 - [ ] Every invariant the spec states is enforced *and* tested.
+- [ ] Every business ruling it implements is recorded, and superseded ones are annotated.
 - [ ] State transitions guarded; illegal transitions rejected.
 
 **Security**
@@ -49,10 +50,12 @@ slash-command form is [`/review`](../commands/review.md); the agent form is
 - [ ] No `EnsureCreated`, no manual DDL.
 - [ ] No hand-written frontend HTTP client, no hand-duplicated DTO.
 - [ ] No native HTML control where PrimeNG is required.
+- [ ] Every table column that holds data sorts; every paginated list uses the standard paginator.
 - [ ] No `bypassSecurityTrust*` / `innerHTML` on user content.
 
 **Tests**
 - [ ] New and changed behaviour covered; architecture tests updated.
+- [ ] Tests assert the outcome the user sees, not that a request was sent.
 - [ ] A negative authorization test exists.
 - [ ] Playwright journey and axe-core run for any new route.
 

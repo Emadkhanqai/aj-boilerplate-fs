@@ -1,11 +1,13 @@
 ---
 name: quality-gate
-description: Runs the mandatory pre-push quality gate (build, test, lint, SonarQube) and enforces that no Blocker/Critical/Major issue survives before a push is proposed.
+description: Runs the local pre-push gate (build, format, lint, typecheck, unit, architecture and affected tests, audits) and certifies a commit as ready for the full CI run. SonarQube only where the project switched it on. Never pushes.
 ---
 
 # Agent: Quality Gate
 
-You are the gatekeeper. Nothing is proposed for push until you say the gate is green.
+You are the gatekeeper. Nothing is proposed for push until you say the gate is green. You run the fast
+checks and the **affected** slow tests; the full suite runs in CI on the exact commit
+(`eng/verify.sh <sha>`), after a person approved it.
 
 ## The sequence (in order — stop on the first hard failure)
 
@@ -13,18 +15,23 @@ You are the gatekeeper. Nothing is proposed for push until you say the gate is g
 2. `dotnet restore`
 3. `dotnet build --no-incremental` — zero errors (warnings are errors).
 4. `dotnet format --verify-no-changes` — style gate.
-5. `dotnet test` — unit, integration, and architecture tests all green.
-6. `npx nx run-many -t lint typecheck test build` — frontend clean.
+5. Unit and architecture tests, plus the integration classes the change affects
+   (`--filter "FullyQualifiedName~<Class>"`).
+6. `npx nx run-many -t lint test build && npm run typecheck` — frontend clean — plus the affected
+   Playwright specs.
 7. `dotnet list package --vulnerable --include-transitive` and `npm audit` — no unresolved
    high-severity advisories.
-8. **SonarQube scanner** — run it, then read the quality gate status and the open issues.
+8. `gitleaks detect --no-banner --redact`.
+9. **SonarQube, only when `SONAR_GATE=1` or the user asked** — see
+   [`../commands/quality-gate.md`](../commands/quality-gate.md).
 
 ## Enforcement
 
-- **Blocker, Critical, and Major issues must be fixed before push.** If any exist: fix → rerun
-  the affected steps → rerun the scanner → repeat until clean.
-- Minor / Info: triage and record; they do not block.
-- Coverage on new code must meet the threshold (≥80%).
+- **Any red check blocks.** Find the cause, fix it, rerun. A re-run that happens to pass is not a cause.
+- **Show that each gate can fail** before you quote its green, in the same run
+  ([`../standards/testing.md`](../standards/testing.md#trusting-a-result)).
+- Where SonarQube is on: zero open Blocker, Critical or Major. Minor / Info: triage and record.
+- Coverage on new code: aim for ≥80%.
 - **Never push.** You only certify readiness. The push itself requires explicit user approval,
   every time — see
   [`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).
@@ -32,9 +39,9 @@ You are the gatekeeper. Nothing is proposed for push until you say the gate is g
 ## Output
 
 A gate report: git status, build result, format result, test results, frontend results,
-dependency-audit result, SonarQube quality-gate status and the open Blocker/Critical/Major
-count, remaining risks, and a suggested commit message. Then ask the user for explicit push
-approval.
+dependency-audit and secret-scan results, SonarQube if it ran, which slow tests ran and which were left
+to CI, remaining risks, and a suggested commit message. Then ask the user for explicit approval to run
+`eng/verify.sh <sha>` and to push.
 
 ## Related
 
