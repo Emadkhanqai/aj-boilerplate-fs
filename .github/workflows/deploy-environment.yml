@@ -3,9 +3,10 @@ name: Deploy environment (reusable)
 # Called by deploy.yml once per environment. Not intended to be run directly.
 #
 # WHAT A GCP DEPLOYMENT ROLLS OUT: the API, the Auth service (and its migration job) and the web
-# container, which is the nginx gateway. The `gcp` job builds and pushes the Auth and web images from
-# this commit and applies infra/gcp; the order is written out above its steps. Azure's Bicep
-# deploys the API only (infra/azure/README.md), so the `azure` job below is unchanged.
+# container, which is the nginx gateway. In dev the `gcp` job builds and pushes the Auth and web images
+# from this commit; staging and prod COPY those images by digest and never build. Then it applies
+# infra/gcp; the order is written out above its steps. Azure's Bicep deploys the API only
+# (infra/azure/README.md), and the `azure` job has no promotion and no release gate.
 #
 # Cloud authentication is GitHub OIDC in both branches: the runner exchanges its
 # short-lived workflow token for a short-lived cloud credential. There is no long-lived
@@ -90,6 +91,23 @@ on:
         required: false
         default: true
         type: boolean
+      source_registry:
+        description: 'GCP, above dev: the registry of the environment below, to copy images from.'
+        required: false
+        default: ''
+        type: string
+      source_images:
+        description: 'GCP, above dev: JSON of image name to digest, as the environment below reported it.'
+        required: false
+        default: ''
+        type: string
+    outputs:
+      registry:
+        description: 'GCP: the registry this environment runs its images from.'
+        value: ${{ jobs.gcp.outputs.registry }}
+      images:
+        description: 'GCP: JSON of image name to digest, read back from what is running.'
+        value: ${{ jobs.gcp.outputs.images }}
 
 permissions:
   contents: read
@@ -359,6 +377,13 @@ jobs:
     # The environment's protection rules provide the approval gate. Configure required
     # reviewers on staging and prod in Settings → Environments.
     environment: ${{ inputs.environment }}
+    outputs:
+      registry: ${{ steps.resolve.outputs.registry }}
+      images: ${{ steps.running.outputs.images }}
+    env:
+      # dev builds; everything above it receives what the environment below ran. A plan-only run
+      # builds, copies and promotes nothing, so it plans with tags.
+      PROMOTE: ${{ inputs.apply && inputs.environment != 'dev' }}
     defaults:
       run:
         working-directory: infra/gcp
@@ -402,6 +427,7 @@ jobs:
       # only when set: an empty TF_VAR_x is a value, not an absence, and would fail validation.
       # ----------------------------------------------------------------------
       - name: Resolve Terraform variables and image references
+        id: resolve
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
@@ -425,8 +451,19 @@ jobs:
           AUTH_ADMIN_API_KEY_ENABLED: ${{ vars.AUTH_ADMIN_API_KEY_ENABLED }}
           ENVIRONMENT: ${{ inputs.environment }}
           SHA: ${{ github.sha }}
+          SOURCE_IMAGES: ${{ inputs.source_images }}
         run: |
           set -euo pipefail
+
+          # The API image is built outside this workflow. Dev runs the one API_IMAGE names; staging and
+          # prod run the exact digest that dev reported running, whatever API_IMAGE says by then.
+          if [ "$PROMOTE" = true ]; then
+            API_IMAGE="$(jq -r '.api // empty' <<<"${SOURCE_IMAGES:-null}")"
+            if ! [[ "$API_IMAGE" =~ ^[^@[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::The environment below $ENVIRONMENT did not report which API image it ran (got '$API_IMAGE'). Nothing to promote."
+              exit 1
+            fi
+          fi
 
           for v in GCP_PROJECT_ID GCP_REGION NAME_PREFIX API_IMAGE ENTRA_AUTHORITY ENTRA_CLIENT_ID \
                    KEYCLOAK_BASE_URL KEYCLOAK_REALM KEYCLOAK_PORTAL_CLIENT_ID; do
@@ -444,6 +481,8 @@ jobs:
           emit_if_set() { if [ -n "$2" ]; then emit "$1" "$2"; fi; }
 
           registry="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${NAME_PREFIX}-${ENVIRONMENT}-containers"
+          echo "registry=$registry" >> "$GITHUB_OUTPUT"
+          emit REGISTRY "$registry"
           emit RESOURCE_PREFIX "${NAME_PREFIX}-${ENVIRONMENT}"
           emit AUTH_IMAGE "${registry}/auth:${SHA}"
           emit AUTH_MIGRATE_IMAGE "${registry}/auth-migrate:${SHA}"
@@ -455,9 +494,24 @@ jobs:
           emit TF_VAR_name_prefix "$NAME_PREFIX"
           emit TF_VAR_github_repository "$GITHUB_REPOSITORY"
           emit TF_VAR_api_image "$API_IMAGE"
-          emit TF_VAR_auth_image "${registry}/auth:${SHA}"
-          emit TF_VAR_auth_migrate_image "${registry}/auth-migrate:${SHA}"
-          emit TF_VAR_web_image "${registry}/web:${SHA}"
+          # Above dev, Terraform is given the digest itself, so that the service names the image that was
+          # tested and not a tag that something could move.
+          image_ref() {
+            local digest
+            if [ "$PROMOTE" != true ]; then echo "${registry}/$1:${SHA}"; return; fi
+            digest="$(jq -r --arg i "$1" '.[$i] // empty' <<<"$SOURCE_IMAGES")"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::The environment below $ENVIRONMENT did not report a digest for $1 (got '$digest'). Nothing to promote." >&2
+              return 1
+            fi
+            echo "${registry}/$1@${digest}"
+          }
+          auth_ref="$(image_ref auth)"
+          auth_migrate_ref="$(image_ref auth-migrate)"
+          web_ref="$(image_ref web)"
+          emit TF_VAR_auth_image "$auth_ref"
+          emit TF_VAR_auth_migrate_image "$auth_migrate_ref"
+          emit TF_VAR_web_image "$web_ref"
           emit TF_VAR_entra_authority "$ENTRA_AUTHORITY"
           emit TF_VAR_entra_client_id "$ENTRA_CLIENT_ID"
           emit TF_VAR_keycloak_base_url "$KEYCLOAK_BASE_URL"
@@ -478,7 +532,9 @@ jobs:
       #
       #   1. registry     the images need somewhere to go before the services that name them exist
       #   2. images       auth, auth-migrate (the Dockerfile's `build` stage, which carries dotnet-ef)
-      #                   and web are built from this commit and pushed
+      #                   and web. In dev they are built from this commit and pushed. In staging and
+      #                   prod they are copied, by digest, from the environment below; there is no
+      #                   fallback build, so a failed copy fails the deployment
       #   3. migrate      the job's definition is updated and executed, and the deploy WAITS for it:
       #                   a new Auth revision must never start against a schema it has not seen
       #   4. services     one plan, one apply. Terraform builds the graph: the API and the Auth
@@ -496,8 +552,8 @@ jobs:
             -target=google_project_service.required \
             -target=google_artifact_registry_repository.containers
 
-      - name: 2. Build and push the Auth and web images
-        if: inputs.apply
+      - name: 2. Build and push the Auth and web images (dev only)
+        if: inputs.apply && inputs.environment == 'dev'
         shell: bash
         working-directory: ${{ github.workspace }}
         env:
@@ -506,17 +562,54 @@ jobs:
           set -euo pipefail
           gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
-          docker build --file src/backend/src/AjBoilerplate.Auth/Dockerfile --tag "$AUTH_IMAGE" src/backend
-          # The same Dockerfile, its `build` stage: the only one with dotnet-ef.
-          docker build --file src/backend/src/AjBoilerplate.Auth/Dockerfile --target build --tag "$AUTH_MIGRATE_IMAGE" src/backend
-          docker build --tag "$WEB_IMAGE" src/frontend
+          # The version is VERSION, the build number is this workflow's run number.
+          release="$(python3 eng/release-version.py --build "$GITHUB_RUN_NUMBER" --commit "$GITHUB_SHA")" \
+            || { echo "$release"; exit 1; }
+          version="$(sed -n 's/^version=//p' <<<"$release")"
+          build="$(sed -n 's/^build=//p' <<<"$release")"
+          commit="$(sed -n 's/^commit=//p' <<<"$release")"
+          labels=(--label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$GITHUB_SHA")
 
-          for var in AUTH_IMAGE AUTH_MIGRATE_IMAGE WEB_IMAGE; do
-            docker push "${!var}"
+          # One commit, one image: a second deployment of this commit uses what the first one built,
+          # because a rebuild would give the same tag a different digest.
+          ensure() {
+            local ref=$1 var=$2 digest; shift 2
+            if digest="$(docker buildx imagetools inspect "$ref" --format '{{.Manifest.Digest}}' 2>/dev/null)" && [ -n "$digest" ]; then
+              echo "$ref already exists ($digest); not rebuilt."
+            else
+              # --provenance=false: one plain manifest. With an attestation the tag names an index, and which
+              # of its digests the platform then reports as running is not ours to choose.
+              docker build --provenance=false "${labels[@]}" --tag "$ref" "$@"
+              docker push "$ref"
+              digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$ref")"
+            fi
             # What the registry holds, kept for the read-back: "the deploy succeeded" and "the thing
             # running is what we built" are two facts and only the second needs this.
-            digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "${!var}")"
             echo "${var}_DIGEST=${digest##*@}" >> "$GITHUB_ENV"
+          }
+
+          ensure "$AUTH_IMAGE" AUTH_IMAGE --file src/backend/src/AjBoilerplate.Auth/Dockerfile src/backend
+          # The same Dockerfile, its `build` stage: the only one with dotnet-ef.
+          ensure "$AUTH_MIGRATE_IMAGE" AUTH_MIGRATE_IMAGE --file src/backend/src/AjBoilerplate.Auth/Dockerfile --target build src/backend
+          ensure "$WEB_IMAGE" WEB_IMAGE \
+            --build-arg RELEASE_VERSION="$version" --build-arg RELEASE_BUILD="$build" --build-arg RELEASE_COMMIT="$commit" \
+            src/frontend
+
+      - name: 2. Promote the Auth and web images from the environment below
+        if: inputs.apply && inputs.environment != 'dev'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        env:
+          SOURCE_REGISTRY: ${{ inputs.source_registry }}
+          SOURCE_IMAGES: ${{ inputs.source_images }}
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "${SOURCE_REGISTRY%%/*},${REGISTRY%%/*}" --quiet
+          for pair in auth:AUTH_IMAGE auth-migrate:AUTH_MIGRATE_IMAGE web:WEB_IMAGE; do
+            image="${pair%%:*}"
+            digest="$(jq -r --arg i "$image" '.[$i] // empty' <<<"$SOURCE_IMAGES")"
+            bash infra/gcp/scripts/promote-image.sh "$image" "$SOURCE_REGISTRY" "$digest" "$REGISTRY" "$GITHUB_SHA"
+            echo "${pair##*:}_DIGEST=${digest}" >> "$GITHUB_ENV"
           done
 
       # Not gated on `run_migrations`: that input exists because the API's migration bundle needs a
@@ -550,9 +643,13 @@ jobs:
 
       # The log of the step above says what was sent. This reads what the platform kept, and quotes
       # it. Each check fails the deployment: ingress, egress, the image digest of the running
-      # revision against the digest pushed in step 2, and that nobody anonymous can invoke the API
-      # or the Auth service. The API's image is built elsewhere, so its digest is quoted, not compared.
+      # revision against the digest pushed or promoted in step 2, and that nobody anonymous can invoke
+      # the API or the Auth service. The API's image is built elsewhere, so in dev its digest is quoted,
+      # not compared; above dev it is compared with the one dev ran.
+      #
+      # What is running, by digest, is this job's output: the next environment copies exactly that.
       - name: 5. Read the deployed configuration back
+        id: running
         if: inputs.apply
         shell: bash
         working-directory: ${{ github.workspace }}
@@ -564,8 +661,9 @@ jobs:
           readback=infra/gcp/scripts/readback.sh
           bash "$readback" self-test
 
+          digest=""
           check() {
-            local svc=$1 egress=$2 pushed=${3:-} json rev digest
+            local svc=$1 egress=$2 pushed=${3:-} json rev
             json="$(gcloud run services describe "${RESOURCE_PREFIX}-${svc}" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
             rev="$(jq -r '.status.latestReadyRevisionName // empty' <<<"$json")"
             [ -n "$rev" ] || { echo "::error::${svc}: no ready revision."; exit 1; }
@@ -573,7 +671,13 @@ jobs:
             bash "$readback" service "$svc" all "$egress" "$digest" "$pushed" <<<"$json"
           }
 
-          check api private-ranges-only
+          api_expected=""
+          if [ "$PROMOTE" = true ]; then api_expected="$TF_VAR_api_image"; fi
+          check api private-ranges-only "$api_expected"
+          # The digest of the running revision, in the repository the image came from.
+          api_repository="${TF_VAR_api_image%%@*}"
+          case "${api_repository##*/}" in *:*) api_repository="${api_repository%:*}" ;; esac
+          api_running="${api_repository}@${digest##*@}"
           check auth private-ranges-only "${AUTH_IMAGE_DIGEST}"
           check web none "${WEB_IMAGE_DIGEST}"
 
@@ -582,6 +686,12 @@ jobs:
               --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json \
               | bash "$readback" iam "$svc"
           done
+
+          images="$(jq -nc --arg api "$api_running" --arg auth "$AUTH_IMAGE_DIGEST" \
+            --arg migrate "$AUTH_MIGRATE_IMAGE_DIGEST" --arg web "$WEB_IMAGE_DIGEST" \
+            '{api: $api, auth: $auth, "auth-migrate": $migrate, web: $web}')"
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+          echo "running: $images"
 
   # --------------------------------------------------------------------------
   # Azure — Bicep
