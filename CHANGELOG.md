@@ -40,7 +40,7 @@ Two consequences worth stating, because both surprise people:
 1. Everything intended for the release is merged to `main` and the gate is green.
 2. Move the `[Unreleased]` entries into a new version section with today's date. Rewrite
    them for the upgrader if they still read like commit subjects.
-3. Choose the bump using the table above. The Conventional Commits types in the range are
+3. Choose the bump using the table above, and check that `VERSION` says the same number. The Conventional Commits types in the range are
    an input, not the answer: `feat` suggests minor and `!`/`BREAKING CHANGE` suggests
    major, but a `docs:` commit that reverses a standard is still major.
 4. Tag it. **Annotated tags only** — a lightweight tag carries no author, date, or message,
@@ -50,6 +50,9 @@ Two consequences worth stating, because both surprise people:
    git tag -a v1.2.0 -m "v1.2.0 — container image scanning, SBOM, Dependabot"
    git push origin v1.2.0
    ```
+
+   The first commit after the tag raises `VERSION`: `eng/verify.sh` refuses another commit under a
+   version that is already tagged.
 
 5. Regenerate the single-stack repositories: `scripts/derive.sh --write --clean`, do the
    manual steps it prints, review the diff, push, and tag those repositories with the same
@@ -66,6 +69,86 @@ never derived to the single-stack repositories — those track releases only.
 ## [Unreleased]
 
 Nothing yet.
+
+---
+
+## [1.1.0] — 2026-12-31
+
+**The full CI suite now runs on your commit before you open a pull request, every build carries a
+version, and on Google Cloud the image that was tested is the image that reaches production.** The agent
+harness gains working standards, a read-only verifier and a tracker agent. No application code you
+wrote has to change; read *Breaking* and *Upgrade steps* before you take it.
+
+### Known limits
+
+- **The Deploy workflow does not run as shipped.** It stops until you set the repository variable
+  `CLOUD_PROVIDER`. After that, its `migrate` job looks for a finished Backend CI run on the same commit, but
+  the same push starts both, and a commit that does not touch the backend has no such run at all. This is how
+  the workflow already was, and it is **not** fixed here. The workaround is in
+  [docs/ci-gate-and-releases.md](docs/ci-gate-and-releases.md#what-still-stops-a-deployment).
+- **So promotion by digest and the production release gate have never run for real.** Their scripts are
+  tested with stubs, and one image was copied between two local registries. Treat your first deployment as
+  a test.
+- **Promotion and the gate exist for Google Cloud, in this repository only.** Azure deploys as before.
+  `aj-boilerplate-be` carries the scripts but its Deploy workflow does not call them.
+- Specification files (`*.spec.ts`) are still not type-checked by any gate.
+
+### Breaking
+
+- **The SonarQube gate before a push is off by default.** Set `SONAR_GATE=1` in the environment Claude Code
+  starts with to keep it. *If you ignore this:* pushes go through without an analysis, and the hook says so.
+  By the table above, a changed hook default is a MAJOR change; it ships in a MINOR release because it
+  touches no code of yours and one variable restores it.
+
+### Added
+
+- **`eng/verify.sh` and the `Verify` workflow.** The whole of CI runs on one exact commit, on a temporary
+  branch, before it is proposed. No run at all is a failure. A pull request with exactly the verified
+  content does not run its build and tests again.
+- **`VERSION`**, the only place the version is written, and a guard that refuses another commit under a
+  version that is already tagged.
+- **Version and build** in the app's footer, at `GET /api/v1/version`, in the API's start-up log and in the
+  image labels.
+- **Google Cloud: one image for every environment.** Staging and production receive the image dev built, by
+  digest, and never build. Production also needs the tag `v<VERSION>` on that commit.
+- **Standards** for evidence, questions, business rules, releases, documentation and multi-agent work.
+- **A read-only verifier agent**, and skills for the acceptance-criteria gate, a tracker agent and its
+  progress report. The tracker agent does nothing until you fill in its config.
+- **`scripts/promotion-gap.py`**, which lists what is on one environment and not yet on the next, from a
+  config file you write.
+- **Tests for the hooks and scripts**, run in CI by the new `Release tooling` workflow.
+- [ADR-0013](docs/adr/0013-full-suite-before-landing-and-promotion-by-digest.md) and
+  [docs/ci-gate-and-releases.md](docs/ci-gate-and-releases.md). The next free ADR number is `0014`.
+
+### Changed
+
+- **Affected tests run on your machine; the full suite runs in CI.** Push approval, pull requests and human
+  review stay. `eng/verify.sh` pushes a branch, so it needs the same approval as a push.
+- **Google Cloud: staging and production ignore `API_IMAGE`** and run the digest dev ran. Their deploy
+  identities need `roles/artifactregistry.reader` on the registry of the environment below.
+- The pull request checklist matches the [Definition of Done](docs/definition-of-done.md).
+- Sample names, e-mail domains and policy names in tests and mocks are neutral.
+
+### Security
+
+- The harness refuses to read, remove or re-share a stored secret value.
+
+### Fixed
+
+- **The frontend "Typecheck" step in CI checked nothing.** It ran an Nx target no project has and passed. It
+  now runs `npm run typecheck`. *If you copied the workflow, copy this fix:* your type errors were hidden
+  unless the production build met them.
+- The SonarQube hook no longer treats a reply without an issue count as zero issues.
+
+### Upgrade steps from 1.0.x
+
+1. Set `VERSION` to **your** product's version. Do not copy this repository's tags.
+2. Decide about `SONAR_GATE` (see *Breaking*).
+3. Take `eng/`, `.github/workflows/` and `.claude/` together: the workflows and the harness call the scripts.
+4. Where you build the API image, call the version guard and pass the `RELEASE_*` build arguments, as in
+   [docs/ci-gate-and-releases.md](docs/ci-gate-and-releases.md#2-the-version). Otherwise the API reports `dev`.
+5. On Google Cloud, grant the reader role above, and expect production to wait for a tag.
+6. If you use required status checks, add `Already verified?`.
 
 ---
 
@@ -405,7 +488,8 @@ Stated here rather than discovered later:
   repositories but three files still need a human on every run, and nothing checks the
   published repositories for drift after the fact.
 
-[Unreleased]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v0.1.1...v1.0.0
 [0.1.1]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/<your-org>/aj-boilerplate-fs/releases/tag/v0.1.0
