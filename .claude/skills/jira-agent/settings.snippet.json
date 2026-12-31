@@ -1,0 +1,17 @@
+{
+  "_comment": "Hard blocks for the tracker agent. Merging them into permissions.deny of .claude/settings.json is the user's decision. Replace <production branch> or drop those two lines when production is deployed from a tag. The secret-value rules are already in this repository's settings.json.",
+  "permissions": {
+    "deny": [
+      "Bash(git push * <production branch>)",
+      "Bash(git push *:refs/heads/<production branch>)",
+      "Bash(git push * --tags)",
+      "Bash(gcloud secrets *)",
+      "Bash(gcloud projects add-iam-policy-binding *)",
+      "Bash(gcloud projects set-iam-policy *)",
+      "Bash(gcloud * add-iam-policy-binding *)",
+      "Bash(gcloud * set-iam-policy *)",
+      "Bash(az role assignment *)",
+      "Bash(az keyvault *)"
+    ]
+  }
+}
