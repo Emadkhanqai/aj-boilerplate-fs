@@ -2,7 +2,8 @@ name: Release tooling
 
 # Tests the scripts that decide whether a commit is verified, whether a version may be built, and
 # whether an image may reach staging or prod. They are the gates, so they have a gate of their own.
-# The agent harness in .claude/ has its tests run here too. No cloud credential, no network beyond the checkout: every test uses stubs and throwaway repositories.
+# The agent harness in .claude/ has its tests run here too; they also cover scripts/promotion-gap.py. No cloud
+# credential, no network beyond the checkout: every test uses stubs and throwaway repositories.
 
 on:
   pull_request:
@@ -11,6 +12,7 @@ on:
       - 'VERSION'
       - '.claude/**'
       - 'infra/gcp/scripts/**'
+      - 'scripts/**'
       - '.github/workflows/**'
   push:
     branches: [main]
@@ -19,6 +21,7 @@ on:
       - 'VERSION'
       - '.claude/**'
       - 'infra/gcp/scripts/**'
+      - 'scripts/**'
       - '.github/workflows/**'
   workflow_dispatch:
   workflow_call:
