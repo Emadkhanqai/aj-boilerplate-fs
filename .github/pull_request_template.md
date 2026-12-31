@@ -149,11 +149,11 @@ code, feature flag first, a dependent service released first -->
   summaries below are reminders, not the rule.
 -->
 
-- [ ] 1. Every acceptance criterion met, with test output pasted below
-- [ ] 2. All CI gates green; quality gate passed (0 new Blocker/Critical/Major, ≥80% new-code coverage)
+- [ ] 1. Every acceptance criterion met, each with its own evidence below; no business question open
+- [ ] 2. Full suite green in CI on this exact commit (every attempt); SonarQube clean if this project uses it
 - [ ] 3. `/review` findings resolved AND a human has approved
 - [ ] 4. CLAUDE.md / ADR / OpenAPI + generated types updated, or confirmed unchanged
-- [ ] 5. Deployed to staging and smoke-tested — what was tested: ________
+- [ ] 5. Proven on staging by the criterion's own scenario — tested: ________ not checked: ________
 - [ ] 6. No open critical or major findings
 
 Spec: docs/specs/____
@@ -161,8 +161,8 @@ Evidence:
 
 <!--
   Note on condition 5: "merged is not deployed, and deployed is not working." A health
-  check is not a smoke test. Exercise the changed path itself, on staging, and write
-  down what you exercised and what happened.
+  check is not proof. Follow the criterion's own steps on staging, with its role and its
+  data, and write down what you did, what happened, and what you did NOT check.
 
   Note on condition 6: an open critical finding with a follow-up ticket attached is
   still an open critical finding.
