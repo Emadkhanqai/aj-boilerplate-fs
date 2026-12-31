@@ -34,6 +34,7 @@ class PromotionGap(unittest.TestCase):
         self.dir = Path(tmp.name)
         self.repo = self.dir / "work"
         self.env = {"PATH": f"{self.dir}/bin:{os.environ['PATH']}", "HOME": str(self.dir), "GIT_CONFIG_NOSYSTEM": "1",
+                    "GIT_CONFIG_GLOBAL": os.devnull,  # a personal fetch.prune=true would hide a missing --prune
                     "FAKE_GCLOUD": str(self.dir / "gcloud.json"),
                     **{f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "t"), ("EMAIL", "t@example.com"))}}
         (self.dir / "bin").mkdir()
@@ -246,6 +247,13 @@ class PromotionGap(unittest.TestCase):
     def test_missing_branch(self):
         self.cfg["repositories"][0]["refs"]["dev"] = "nope"
         self.expect(2, "no branch 'nope'")
+
+    def test_a_branch_deleted_on_the_remote_is_not_read_from_the_local_copy(self):
+        self.cfg["repositories"][0].update(refs={"dev": "main", "staging": "stg", "prod": "main"}, services=[])
+        self.git("push", "-q", "origin", "main:stg")
+        self.expect(0)
+        subprocess.run(["git", "-C", str(self.dir / "origin.git"), "branch", "-D", "stg"], check=True, env=self.env, capture_output=True)
+        self.expect(2, "no branch 'stg'")
 
     def test_shallow_clone(self):
         self.commit("src/a.txt", "two")

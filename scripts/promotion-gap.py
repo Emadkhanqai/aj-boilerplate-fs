@@ -279,7 +279,7 @@ def check(repo, cfg, rep):
     try:
         if git(repo, "rev-parse", "--is-shallow-repository").strip() != "false":
             raise ReadError("shallow clone: its history is cut off, so commits would be missed")
-        git(repo, "fetch", "--quiet", repo["remote"])
+        git(repo, "fetch", "--quiet", "--prune", repo["remote"])  # without --prune a branch deleted there is still read here
     except ReadError as e:
         rep.failed(name, e)
         return
