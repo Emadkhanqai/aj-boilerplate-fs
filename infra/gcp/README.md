@@ -208,6 +208,10 @@ from repository variables, and there is no `.tfvars` file at all.
 
 ## The images and the deploy workflow
 
+> This section describes the Deploy workflow of `aj-boilerplate-fs`. The one in `aj-boilerplate-be` is older: it
+> builds no images, promotes nothing and passes only `api_image`, so there you supply the other images and
+> variables yourself.
+
 Three images are built from the commit being deployed, **in dev only**. Staging and prod copy them, by
 digest, from the environment below and never build; production also waits for the release tag. See
 [docs/ci-gate-and-releases.md](../../docs/ci-gate-and-releases.md).

@@ -48,7 +48,7 @@ It contains **no business domain**. Two modules ship, and they are not the same 
    permissions with your model (`ApplicationRoles`, `Permissions`, `libs/auth/.../roles.ts`, the
    local realm). See [docs/auth/setup.md](docs/auth/setup.md).
 5. **Docs** — replace `README.md`, fill in `src/frontend/DESIGN.md` before any UI work, and
-   continue the ADR series at `0013` (keep ours as `0001`–`0012` history or delete them).
+   continue the ADR series at `0014` (keep ours as `0001`–`0013` history or delete them).
 6. **Infra** — pick your provider, set project/subscription variables, configure a remote
    state backend, and delete the tree you are not using. `infra/gcp` provisions the API, database,
    Redis, secrets, the Auth service and the web container; `infra/azure` the API side only.

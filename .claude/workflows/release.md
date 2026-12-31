@@ -5,7 +5,8 @@
 
 Shipping a change to an environment. Nothing here bypasses the approval rules. The policy
 behind it — version numbers, one build through every environment, fixes to a release already in staging —
-is [`../standards/releases.md`](../standards/releases.md).
+is [`../standards/releases.md`](../standards/releases.md), and the tooling is described in
+[`../../docs/ci-gate-and-releases.md`](../../docs/ci-gate-and-releases.md).
 
 ## 0. Preconditions
 
@@ -56,7 +57,9 @@ The target depends on `CLOUD_PROVIDER` — see [`../standards/cloud.md`](../stan
   The [`block-dangerous`](../hooks/block-dangerous.sh) hook refuses production cloud operations
   and `terraform apply` for exactly this reason.
 - Promote dev → staging → production, the **same image** each time. Never rebuild for production and
-  never deploy straight to it.
+  never deploy straight to it. On Google Cloud the Deploy workflow does the copying and holds production until
+  the tag `v<VERSION>` is pushed ([how](../../docs/ci-gate-and-releases.md)); pushing that tag is a push and
+  needs the same approval. On Azure nothing enforces this: `API_IMAGE` must name the image staging accepted.
 - A change to live data needs the checks in
   [`../standards/business-rules.md`](../standards/business-rules.md) first.
 

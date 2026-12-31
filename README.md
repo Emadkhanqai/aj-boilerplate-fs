@@ -301,7 +301,7 @@ More in [docs/auth/troubleshooting.md](docs/auth/troubleshooting.md).
    secrets, the Auth service and the web container; `infra/azure` provisions the API side only, and
    Keycloak is an existing server on both, so it is not deployed.
 6. **Docs.** Replace this `README.md`, fill in `src/frontend/DESIGN.md` before any UI work, and
-   continue the ADR series at `0013` (or delete ours and start at `0001`).
+   continue the ADR series at `0014` (or delete ours and start at `0001`).
 7. **Remove `.claude/` files you do not use**, and keep the hooks that protect secrets.
 
 ## How work flows here

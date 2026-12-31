@@ -2,15 +2,26 @@
 
 How a commit is proved before it is proposed, how it gets a version, and how the image that was tested is
 the image that reaches production. The reasons are in
-[ADR-0013](adr/0013-full-suite-before-landing-and-promotion-by-digest.md).
+[ADR-0013](adr/0013-full-suite-before-landing-and-promotion-by-digest.md); the rules a team follows are in
+[the releases standard](../.claude/standards/releases.md).
 
 | Part | Applies to |
 |---|---|
 | The gate: `eng/verify.sh`, the `Verify` workflow | every repository |
-| `VERSION`, the version guard, version and build in the footer and the API | every repository |
-| Promotion by digest and the production release gate | **Google Cloud (Cloud Run) only** |
+| `VERSION`, the version guard in `eng/verify.sh`, version and build in the footer (frontend) and the API (backend) | every repository |
+| The guard before a deployment, promotion by digest and the production release gate | **`aj-boilerplate-fs`, on Google Cloud (Cloud Run) only** |
 
-**Azure is unchanged.** An Azure deployment has no version guard, no promotion and no release gate: every
+This page is the same in all three boilerplate repositories, so check which one you have:
+
+- **`aj-boilerplate-fs`**: everything here applies.
+- **`aj-boilerplate-be`**: section 1 and the version apply. **Promotion by digest, the production release gate
+  and the guard before a deployment are not wired into its Deploy workflow**; section 3 describes the
+  full-stack repository. The scripts are included, so they can be wired in.
+- **`aj-boilerplate-fe`**: section 1 and the version apply. It has no Deploy workflow and no `infra/`. **Whatever
+  builds its image must call the version guard** and pass the release build arguments, as shown in
+  [section 2](#2-the-version).
+
+**Azure is unchanged.** An Azure deployment has no version guard of its own, no promotion and no release gate: every
 environment deploys the image `API_IMAGE` names, and the approval rules on the GitHub environments are the
 only thing between staging and production.
 
@@ -87,7 +98,8 @@ a Google Cloud deployment builds anything. Two different builds can therefore ne
   start-up log has the same line. An API that was not built as a release says `dev`, build 0.
 - **The images**: the standard `org.opencontainers.image.version` and `.revision` labels.
 
-The web image gets its values from the deploy workflow. **You build the API image yourself** (the workflow
+In the full-stack repository the web image gets its values from the deploy workflow. In a frontend-only
+repository you pass them yourself, with the same commands as below. **You build the API image yourself** (the workflow
 only deploys what `API_IMAGE` names), so pass them, or the API will say `dev`:
 
 ```bash
@@ -130,10 +142,12 @@ A plan-only run (`apply` unchecked) builds, copies and gates nothing.
 ### Releasing to production
 
 1. Test the build on staging. The footer says which one it is.
-2. Tag that commit and push the tag:
+2. Tag that commit and push the tag, with the same approval as any other push:
    `git tag -a v1.1.0 -m "v1.1.0" <commit> && git push origin v1.1.0`
 3. In the Deploy run of that commit, re-run the job **Release gate**. Production follows it. Do not choose
    "Re-run all jobs": that deploys dev and staging again first.
+
+The first commit after the tag raises `VERSION`; the guard refuses it otherwise.
 
 The tag is the act of releasing, so decide who may create one: a tag ruleset for `v*` is a good idea, and
 is a repository setting this boilerplate does not make for you. Required reviewers on the `prod`
@@ -144,7 +158,8 @@ environment are a second lock, and still recommended.
 The release on staging must not wait for, or carry, work that came later.
 
 - **New work** goes to `main` under the next MINOR.
-- **A fix to a release** is the next PATCH of that line. Cut a branch from the release's tag, change
+- **A fix to a release** is the next PATCH of that line. Cut a branch from the release's tag (or, if it was
+  never tagged, from the commit staging runs: the footer and the API show it as a build), change
   `VERSION`, fix, and verify with `VERIFY_BASE=<that branch>`. Then run Backend CI and, when it has
   finished, Deploy by hand on that branch. Apply the same fix to `main`.
 - A PATCH of an older line cannot go to production once a newer version is tagged. Fix forward instead.
@@ -188,8 +203,9 @@ These are properties of the Deploy workflow as it was, and are not changed here:
 | `eng/already_verified.py` | may a pull request skip its build and tests |
 | `eng/release-version.py` | is `VERSION` valid; what is baked into an image |
 | `eng/release-version-guard.sh` | may this commit be built under this version |
+| `scripts/promotion-gap.py` | what one environment has that the next does not ([standard](../.claude/standards/releases.md)) |
 | `infra/gcp/scripts/promote-image.sh` | copies one image, by digest, or fails |
 | `infra/gcp/scripts/prod-release-gate.py` | may this run go on to production |
 
-`bash eng/test-all.sh` runs all their tests in a few seconds, with no network. CI runs the same command in
+`bash eng/test-all.sh` runs the tests of everything under `eng/` and `infra/gcp/scripts/` in a few seconds, with no network. CI runs the same command in
 the `Release tooling` workflow.

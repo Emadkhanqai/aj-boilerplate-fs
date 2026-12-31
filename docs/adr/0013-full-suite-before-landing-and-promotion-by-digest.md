@@ -57,6 +57,8 @@ The pull request and its human review stay the way into `main`. How to use all o
 ### Neutral
 
 - Azure keeps the behaviour it had. Its deployment has only the API image, built elsewhere.
+- Decisions 4 and 5 are wired into the Deploy workflow of `aj-boilerplate-fs` only. `aj-boilerplate-be` carries
+  the scripts but its Deploy workflow does not call them, and `aj-boilerplate-fe` has no Deploy workflow.
 - The API image is still built outside the Deploy workflow. It is promoted by digest, but its version is only
   as good as the build arguments it was given.
 

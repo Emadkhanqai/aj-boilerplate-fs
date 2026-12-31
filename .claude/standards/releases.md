@@ -6,9 +6,11 @@
 Once a product has users there are no ad-hoc deployments. Every change reaches staging and production
 as a **numbered release**, so there is a history of what went where.
 
-> **Scope of the tooling.** The version guard, the promotion of one image between environments and
-> the production release gate are built for **Google Cloud (Cloud Run) only**. The Azure deployment
-> path works as it did before and has none of them. On Azure these rules still apply, by hand.
+> **Scope of the tooling.** [`docs/ci-gate-and-releases.md`](../../docs/ci-gate-and-releases.md) describes it.
+> `eng/verify.sh` applies the version guard everywhere. The guard before a deployment, the promotion of one
+> image between environments and the production release gate exist for **Google Cloud (Cloud Run) only**,
+> and only in a repository whose Deploy workflow calls them. The Azure deployment path works as it did
+> before and has none of them. Where the tooling is absent these rules still apply, by hand.
 
 ## The version number
 
@@ -33,8 +35,12 @@ as a **numbered release**, so there is a history of what went where.
 | Environment | Purpose | Receives |
 |---|---|---|
 | dev | the team's own testing | any change that passed the gate, at any time |
-| staging | acceptance testing | numbered releases only, with notes listing their tickets |
+| staging | acceptance testing | a build of the next numbered release, with notes listing its tickets |
 | production | the live system | **only the exact image approved on staging**, never rebuilt |
+
+The Deploy workflow sends every merge to `main` to dev and on to staging, so **what holds staging back is
+the approval on its GitHub environment**. Several builds can carry one version until it is tagged; the
+build number tells them apart. The tag is made when a staging build is accepted for production.
 
 Nothing reaches production without passing staging, hotfixes included. *Why:* a rebuild is a different
 artefact from the one that was tested, even from the same commit.
@@ -44,8 +50,9 @@ artefact from the one that was tested, even from the same commit.
 A fix to what is on staging must never wait for, or carry, new work.
 
 - **New work** goes to the main line and becomes the next MINOR.
-- **A fix to the release on staging** is the next PATCH. Cut its branch from the release **tag**,
-  never from the main line, and apply the same fix to the main line so the next MINOR keeps it.
+- **A fix to the release on staging** is the next PATCH. Cut its branch from the release **tag**, or, while
+  that release has no tag yet, from the exact commit staging runs. Never cut it from the main line. Apply
+  the same fix to the main line so the next MINOR keeps it.
 
 ## Urgency
 
@@ -57,6 +64,9 @@ through dev and a quick staging check. Everything else waits for the next planne
 ```bash
 python3 -I scripts/promotion-gap.py --config promotion-gap.config.json
 ```
+
+The config file is yours to write: copy `scripts/promotion-gap.config.example.json` and name your
+repositories, branches and services.
 
 1. **Before:** its output is the checklist. Every commit and file it lists is promoted, or given a
    written reason.

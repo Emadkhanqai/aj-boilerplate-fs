@@ -264,7 +264,7 @@ flowchart TD
 ```
 
 Before that, `eng/verify.sh <sha>` runs the full suite on one exact commit through
-`.github/workflows/verify.yml`. It exits 0 only when every run for that commit succeeded; no run at all
+`.github/workflows/verify.yml` ([how it decides](ci-gate-and-releases.md)). It exits 0 only when every run for that commit succeeded; no run at all
 is a failure.
 
 Both workflows are path-filtered, so a backend-only change does not run the frontend suite. Both
@@ -276,8 +276,10 @@ keys (`SONAR_PROJECT_KEY` and `SONAR_PROJECT_KEY_FRONTEND`) so one does not over
 Deployment is a separate workflow. `deploy.yml` chains `dev → staging → prod`, each calling the
 reusable `deploy-environment.yml`. **The approval gate is GitHub's own environment protection
 rules** — create `dev`, `staging`, and `prod` under *Settings → Environments* and add required
-reviewers to `staging` and `prod`. Without those rules the workflow promotes straight to
-production unreviewed.
+reviewers to `staging` and `prod`. Without those rules a merge reaches staging unreviewed on both
+clouds, and on **Azure** it goes straight on to production. On **Google Cloud** production also needs
+the release tag `v<VERSION>` on that commit, and receives the image dev built. How that works, and what
+still stops a deployment today, is in [ci-gate-and-releases.md](ci-gate-and-releases.md).
 
 ### A note on SonarQube: Community Edition
 
