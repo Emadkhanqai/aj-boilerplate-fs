@@ -131,6 +131,21 @@ if m 'gcloud\s+.*(sql\s+instances\s+delete|projects\s+delete)' \
         "Deleting managed infrastructure is never an agent action."
 fi
 
+# --- Secret values and who may read them ------------------------------------
+# settings.json denies the plain form of these. The pattern here also catches a flag
+# placed in between (`gcloud --project=x secrets versions access`), which a prefix
+# rule does not.
+if m '(^|[;&|(]|\s)gcloud\s+([^;&|]*\s)?secrets\s+([^;&|]*\s)?versions\s+([^;&|]*\s)?(access|destroy|disable)(\s|$)' \
+   || m '(^|[;&|(]|\s)az\s+([^;&|]*\s)?keyvault\s+([^;&|]*\s)?secret\s+([^;&|]*\s)?(show|download|backup|delete|purge)(\s|$)'; then
+  block "command reads or removes the value of a stored secret" \
+        "Refer to the secret by name. List it to check that it exists; a person reads or removes the value."
+fi
+if m '(^|[;&|(]|\s)gcloud\s+([^;&|]*\s)?secrets\s+([^;&|]*\s)?(delete|add-iam-policy-binding|set-iam-policy|remove-iam-policy-binding)(\s|$)' \
+   || m '(^|[;&|(]|\s)az\s+([^;&|]*\s)?keyvault\s+([^;&|]*\s)?(set-policy|delete-policy)(\s|$)'; then
+  block "command deletes a secret or changes who may read it" \
+        "Access to secrets is a decision of its own, made and applied by a person."
+fi
+
 # --- Credential exfiltration shapes -----------------------------------------
 if m 'curl\s+.*(SONAR_TOKEN|GITHUB_TOKEN|AWS_SECRET|API_KEY).*\s(-d|--data|-T|--upload-file)'; then
   block "command would send a credential to a remote host" \

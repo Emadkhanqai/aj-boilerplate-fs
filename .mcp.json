@@ -10,7 +10,7 @@
     "connection and makes tool selection ambiguous.",
     "",
     "Required environment variables, set per developer, never committed:",
-    "  SONAR_HOST_URL, SONAR_TOKEN            - the SonarQube gate",
+    "  SONAR_HOST_URL, SONAR_TOKEN            - SonarQube (optional)",
     "  CONTEXT7_API_KEY                       - Context7 documentation lookup",
     "  GCP_PROJECT_ID                         - when CLOUD_PROVIDER=gcp",
     "  AZURE_SUBSCRIPTION_ID, AZURE_TENANT_ID - when CLOUD_PROVIDER=azure"
