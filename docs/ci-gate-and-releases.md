@@ -190,8 +190,8 @@ These are properties of the Deploy workflow as it was, and are not changed here:
 - **`CLOUD_PROVIDER` must be set** as a repository variable. Until it is, every Deploy run fails.
 - **A push starts Deploy and Backend CI together**, and Deploy's `migrate` job needs a *finished* Backend CI
   run for the same commit. Re-run Deploy after Backend CI has finished.
-- **A commit that does not touch the backend has no Backend CI run at all**, because that workflow filters
-  by path. Run Backend CI by hand on `main`, then re-run Deploy.
+- **In `aj-boilerplate-fs`, a commit that does not touch the backend has no Backend CI run at all**, because that
+  workflow filters by path there. Run Backend CI by hand on `main`, then re-run Deploy.
 
 ---
 
