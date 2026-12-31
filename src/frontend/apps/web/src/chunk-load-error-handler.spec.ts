@@ -70,8 +70,8 @@ describe('installChunkLoadErrorReload', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  // Regression test for a real live-QA incident (2026-07-28): two deploys landed minutes apart
-  // while a QA tab stayed open. The first chunk-load failure triggered a reload (correct — it
+  // Regression test: two deploys land minutes apart
+  // while a tab stays open. The first chunk-load failure triggered a reload (correct — it
   // re-fetched the then-current index.html). The SECOND deploy then made a DIFFERENT chunk stale
   // again, but the old one-shot-forever flag refused to reload a second time, so the user was
   // left staring at a raw console error with no recovery for the rest of that tab session. A

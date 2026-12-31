@@ -87,8 +87,8 @@ public sealed class KeycloakOptions
     /// <para>
     /// A JWKS that arrives in plaintext can be substituted by anyone with network position on the
     /// path, and a substituted signing key means forged tokens accepted as genuine, for any role.
-    /// Some deployments still have no https listener for the identity host (USP's GCP dev serves
-    /// Keycloak's JWKS over the internal network on http). Without this flag an http value that
+    /// Some deployments still have no https listener for the identity host (an identity
+    /// provider whose keys are served over http inside a private network). Without this flag an http value that
     /// travelled here by copy-paste stops the API starting; with it, the acceptance is explicit and
     /// <see cref="KeycloakSigningKeyProvider.WarmUpAsync"/> logs a warning on every start-up.
     /// Record the reason for setting it next to the value.

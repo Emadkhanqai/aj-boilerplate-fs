@@ -1,5 +1,5 @@
 /**
- * The ONE pagination standard (product owner ruling 2026-10-28): PrimeNG paginator below the table
+ * The ONE pagination standard: PrimeNG paginator below the table
  * only, `Showing 1 to 20 of 859   « ‹ [1] 2 3 › »   Rows [20 ▾]`, default 20, options 10/20/50/100,
  * the rows choice remembered per table. Bind these to every `p-table` that paginates.
  */

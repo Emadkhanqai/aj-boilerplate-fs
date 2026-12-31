@@ -118,8 +118,8 @@ public sealed partial class SessionValidator
         var now = _time.GetUtcNow();
         if (session.CreatedAt <= DateTimeOffset.UnixEpoch)
         {
-            // No sign-in time recorded: start the clock now rather than end the session (the
-            // ruling's "existing sessions must not be ended at deploy").
+            // No sign-in time recorded: start the clock now rather than end the session: a
+            // deployment must not end sessions that already exist.
             await _sessions.StampSignInTimeAsync(key, now, cancellationToken);
             LogSignInTimeStamped(_logger);
 
