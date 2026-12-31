@@ -6,8 +6,8 @@ namespace AjBoilerplate.Application.Portals;
 /// <c>read</c>, <c>write</c> or <c>administer</c>; null means any signed-in person with a role.</summary>
 public sealed record PortalEntry(string Key, string Name, string Url, string? RequiredCapability);
 
-/// <summary>Where the portal list comes from. The boilerplate has no portal catalogue of its own (USP-Core owns
-/// that on the USP platform), so the implementation reads the <c>Portals</c> configuration section.</summary>
+/// <summary>Where the portal list comes from. The boilerplate has no portal catalogue of its own (on a
+/// multi-portal platform a central service owns that), so the implementation reads the <c>Portals</c> configuration section.</summary>
 public interface IPortalCatalogue
 {
     IReadOnlyList<PortalEntry> All { get; }

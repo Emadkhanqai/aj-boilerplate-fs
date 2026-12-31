@@ -2046,7 +2046,7 @@ export interface components {
         MePortalsResponse: {
             /**
              * @description The key of every portal listed in Portals, for a client that
-             *                 only needs to know locked from unlocked. Same field name USP-Core's response uses.
+             *                 only needs to know locked from unlocked. Same field name a central portal catalogue would use.
              */
             portalKeys?: string[] | null;
             /** @description The portals this caller may open. */

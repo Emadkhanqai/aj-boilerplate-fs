@@ -11,8 +11,8 @@ namespace AjBoilerplate.Infrastructure.Identity;
 
 /// <summary>
 /// <see cref="IIdentityAdministration"/> over the Auth service's <c>/internal/admin/*</c>, authenticated by
-/// <c>X-Admin-Api-Key</c>. Ported from USP-Core's <c>AuthBackendIdentityAdministration</c>, which signs with a
-/// Google ID token instead; the paths and bodies are the same.
+/// <c>X-Admin-Api-Key</c>. A platform whose services authenticate each other with a
+/// Google ID token instead can keep the same paths and bodies.
 /// </summary>
 /// <remarks>
 /// <para>

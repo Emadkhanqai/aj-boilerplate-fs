@@ -60,7 +60,7 @@ public sealed record UserCapabilitiesResponse(
 /// capabilities and the configured portal list; the request carries nothing, so there is nothing to forge.
 /// </summary>
 /// <param name="PortalKeys">The key of every portal listed in <paramref name="Portals"/>, for a client that
-/// only needs to know locked from unlocked. Same field name USP-Core's response uses.</param>
+/// only needs to know locked from unlocked. Same field name a central portal catalogue would use.</param>
 /// <param name="Portals">The portals this caller may open.</param>
 public sealed record MePortalsResponse(IReadOnlyList<string> PortalKeys, IReadOnlyList<PortalResponse> Portals);
 

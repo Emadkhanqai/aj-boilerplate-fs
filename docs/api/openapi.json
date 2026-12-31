@@ -3628,7 +3628,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The key of every portal listed in Portals, for a client that\n            only needs to know locked from unlocked. Same field name USP-Core's response uses.",
+            "description": "The key of every portal listed in Portals, for a client that\n            only needs to know locked from unlocked. Same field name a central portal catalogue would use.",
             "nullable": true
           },
           "portals": {

@@ -10,11 +10,11 @@ namespace AjBoilerplate.Api.Controllers;
 /// the route takes no parameter, so asking about someone else is not expressible.
 ///
 /// <para>
-/// <b>A configured list, not a catalogue.</b> On the USP platform this answer comes from USP-Core's portal
+/// <b>A configured list, not a catalogue.</b> On a multi-portal platform this answer comes from a central portal
 /// catalogue and the directory's seats. The boilerplate has neither, so the source is the <c>Portals</c>
 /// configuration list, each entry optionally requiring <c>read</c>, <c>write</c> or <c>administer</c>
-/// (see <c>ConfigurationPortalCatalogue</c>). The response keeps USP-Core's <c>portalKeys</c> field, so a menu
-/// written against either works against both.
+/// (see <c>ConfigurationPortalCatalogue</c>). The response keeps the <c>portalKeys</c> field such a catalogue
+/// returns, so a menu written against either works against both.
 /// </para>
 /// <para>
 /// Bare <c>[Authorize]</c>, like <c>/me</c>: gating it on a role would answer 403 to exactly the caller who has

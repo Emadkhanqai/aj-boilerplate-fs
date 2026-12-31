@@ -8,8 +8,8 @@ namespace AjBoilerplate.Infrastructure.Portals;
 /// <c>RequiredCapability</c> (<c>read</c> | <c>write</c> | <c>administer</c>).
 ///
 /// <para>
-/// This is a stand-in, said plainly: on the USP platform the list of portals and who holds a seat in each
-/// belongs to USP-Core's catalogue and the directory, and a boilerplate project outside USP has neither. A
+/// This is a stand-in, said plainly: on a multi-portal platform the list of portals and who holds a seat
+/// in each belongs to a central catalogue and the directory, and a standalone project has neither. A
 /// project that does have a catalogue replaces this class behind <see cref="IPortalCatalogue"/>.
 /// </para>
 /// <para>

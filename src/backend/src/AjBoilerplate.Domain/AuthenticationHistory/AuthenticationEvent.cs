@@ -15,8 +15,8 @@ namespace AjBoilerplate.Domain.AuthenticationHistory;
 /// <para>
 /// <b>The row also records how the session ended</b>, in the same row (<see cref="EndedAt"/>,
 /// <see cref="EndReason"/>): the Auth service reports each ending to
-/// <c>POST /api/integration/auth-backend/session-ended</c>. This is the shape USP-Core settled on
-/// (2026-11-07) — one row per session, never a "created" row plus an "ended" row — reached here by a
+/// <c>POST /api/integration/auth-backend/session-ended</c>. The shape is one row
+/// per session, never a "created" row plus an "ended" row, reached here by a
 /// single nullable-columns row instead of an event table, because the boilerplate has one event kind
 /// per session and a unique index on the session id already.
 /// </para>
