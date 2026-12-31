@@ -14,7 +14,8 @@ CONFIG (JSON; paths are relative to the config file; "_comment" keys are ignored
   environments    list of {name, project}, in promotion order; at least two
   exclude_paths   optional; paths that differ per environment on purpose and are no gap (deploy files, docs)
   commit_from     optional; where a running container names its commit:
-                    "tag"          the image tag (default): a commit sha, or a git release tag
+                    "tag"          the image tag (default): a commit sha, or a git release tag. An image
+                                   deployed by digest alone has its tags looked up in Artifact Registry
                     "label:<key>"  a label on the revision
                     "env:<NAME>"   an environment variable of the container
   repositories    list of
@@ -157,6 +158,38 @@ def gcloud_json(project, region, *args):
     return data
 
 
+def tags_of(image):
+    """Every tag of an image that is deployed by digest alone, which is how a promoted image is deployed."""
+    path, _, digest = image.partition("@")
+    what = f"gcloud artifacts docker tags list {path}"
+    out = run(["gcloud", "artifacts", "docker", "tags", "list", path, "--format=json"], what, 90)
+    try:
+        # name and version arrive as full resource names: .../tags/<tag>, .../versions/sha256:...
+        return [t["tag"].rsplit("/", 1)[-1] for t in json.loads(out) if t["version"].rsplit("/", 1)[-1] == digest]
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ReadError(f"{what}: the answer is not a list of tags") from e
+
+
+def commit_of(repo, value):
+    # A branch name such as `main` must not resolve: it would always look up to date.
+    ref = value if SHA.fullmatch(value) else f"refs/tags/{value}"
+    return git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}").strip()
+
+
+def commit_from_tags(repo, name, image):
+    found = set()
+    tags = tags_of(image)
+    for tag in tags:
+        try:
+            found.add(commit_of(repo, tag))
+        except ReadError:
+            pass  # `latest` and the like say nothing about a commit
+    if len(found) != 1:
+        raise ReadError(f"{name}: the running image has {len(tags)} tag(s), which name {len(found)} commits of "
+                        f"{repo['name']}; expected exactly one")
+    return found.pop()
+
+
 def running_commit(repo, svc, env, cfg):
     """The commit of the revision that SERVES the traffic, not of the newest one."""
     name = svc["name"].replace("{env}", env["name"])
@@ -172,18 +205,18 @@ def running_commit(repo, svc, env, cfg):
         raise ReadError(f'{name}: {len(containers)} matching containers; set "container" to the one that is meant')
     kind, _, key = cfg["commit_from"].partition(":")
     if kind == "tag":
-        last = containers[0].get("image", "").split("@", 1)[0].rsplit("/", 1)[-1]
-        value = last.partition(":")[2]
+        image = containers[0].get("image", "")
+        value = image.split("@", 1)[0].rsplit("/", 1)[-1].partition(":")[2]
+        if not value and "@" in image:
+            return commit_from_tags(repo, name, image)
     elif kind == "label":
         value = (rev.get("metadata", {}).get("labels") or {}).get(key, "")
     else:
         value = next((e.get("value", "") for e in containers[0].get("env") or [] if e.get("name") == key), "")
     if not value:
         raise ReadError(f"{name}: the running revision names no commit (commit_from = {cfg['commit_from']})")
-    # A branch name such as `main` must not resolve: it would always look up to date.
-    ref = value if SHA.fullmatch(value) else f"refs/tags/{value}"
     try:
-        return git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}").strip()
+        return commit_of(repo, value)
     except ReadError as e:
         raise ReadError(f"{name}: {value!r} is not a commit or release tag in {repo['name']}") from e
 

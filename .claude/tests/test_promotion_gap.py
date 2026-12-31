@@ -12,6 +12,9 @@ EXAMPLE = SCRIPT.with_name("promotion-gap.config.example.json")
 FAKE = """#!{python}
 import json, os, sys
 d = json.load(open(os.environ["FAKE_GCLOUD"]))
+if sys.argv[1:5] == ["artifacts", "docker", "tags", "list"]:
+    if sys.argv[5] not in d: sys.exit("ERROR: (gcloud.artifacts) PERMISSION_DENIED " + sys.argv[5])
+    print(json.dumps(d[sys.argv[5]])); sys.exit()
 kind, name = sys.argv[2], sys.argv[4]
 project = [a for a in sys.argv if a.startswith("--project=")][0][10:]
 key = f"{{project}}/{{name}}"
@@ -189,9 +192,33 @@ class PromotionGap(unittest.TestCase):
         rev.append({"name": "side", "image": "x/side:1"})
         self.expect(2, "2 matching containers")
 
-    def test_image_by_digest_only(self):
-        self.cloud["p-prod/app-prod-api-1"]["spec"]["containers"][0]["image"] = "reg:5000/x/api@sha256:" + "a" * 64
-        self.expect(2, "names no commit")
+    def by_digest(self, env, tags):
+        """An image deployed as this repository's deploy.yml does it: repository@digest, no tag."""
+        digest = "sha256:" + "a" * 64
+        path = f"reg/{env}/api"
+        self.runs(env, "unused")
+        self.cloud[f"p-{env}/app-{env}-api-1"]["spec"]["containers"][0]["image"] = f"{path}@{digest}"
+        self.cloud[path] = [{"tag": f"projects/p/tags/{t}", "image": path, "version": f"projects/p/versions/{digest}"} for t in tags]
+        self.cloud[path].append({"tag": "projects/p/tags/" + "b" * 40, "image": path, "version": "projects/p/versions/sha256:" + "c" * 64})
+
+    def test_image_by_digest_is_looked_up_in_the_registry(self):
+        new = self.commit("src/a.txt", "two")
+        self.git("push", "-q", "origin", "main")
+        self.runs("dev", new)
+        self.by_digest("staging", ["latest", self.first])
+        self.expect(1, f"staging: app-staging-api at {self.first[:12]}", "GAP       dev -> staging: app-{env}-api: 1 commit(s)")
+
+    def test_image_by_digest_that_names_no_single_commit(self):
+        for tags, text in (([], "has 0 tag(s), which name 0 commits"), (["latest"], "has 1 tag(s), which name 0 commits"),
+                           ([self.first, self.commit("src/a.txt", "two")], "has 2 tag(s), which name 2 commits")):
+            with self.subTest(tags=tags):
+                self.by_digest("prod", tags)
+                self.expect(2, "NOT READ  app prod app-prod-api", text)
+
+    def test_image_by_digest_with_an_unreadable_registry(self):
+        self.by_digest("prod", [self.first])
+        del self.cloud["reg/prod/api"]
+        self.expect(2, "NOT READ  app prod app-prod-api", "PERMISSION_DENIED")
 
     def test_a_branch_name_as_tag_is_not_a_commit(self):
         self.runs("prod", "main")
