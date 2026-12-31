@@ -54,7 +54,7 @@
 #   * STILL HAND-MAINTAINED PER DERIVED REPOSITORY, because they are shaped by the repository and
 #     not derivable from this tree: .github/ (workflows, dependabot, CODEOWNERS, templates),
 #     .gitignore, .gitattributes, .editorconfig, .dockerignore, .prettierignore, .mcp.json,
-#     .vscode/, sonar-project.properties, LICENSE, DESIGN.md, CONTRIBUTING.md, SECURITY.md,
+#     .vscode/, eng/release-version-guard.not-wired (be only), sonar-project.properties, LICENSE, DESIGN.md, CONTRIBUTING.md, SECURITY.md,
 #     CHANGELOG.md (each stack keeps its own history), and README.md / CLAUDE.md. The 1.0.0
 #     derivation decided each of them file by file; CHANGELOG.md [1.0.0] says how.
 #

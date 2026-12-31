@@ -45,10 +45,24 @@ check remote-unreadable-closed  1.2.0 "$head" "$w/no-such-remote.git" 2 "could n
 check bad-sha                   1.2.0 "HEAD"  "$R" 2 "is not a 40-character"
 
 # Wiring: a guard nobody calls guards nothing. The deploy workflow does not exist in a frontend-only repository.
+# A repository whose workflow deliberately does not call it says so in eng/release-version-guard.not-wired, one
+# `<file>: <reason>` per line. The reason is printed. An entry with no reason, or one that is no longer true, fails.
+exceptions="$root/eng/release-version-guard.not-wired"
 called_by() {
   [ -e "$root/$1" ] || { echo "SKIP $1 is not in this repository"; return; }
-  if grep -Eq '^[^#]*bash eng/release-version-guard\.sh ' "$root/$1"; then echo "PASS called-by $1"; else
-    echo "FAIL $1 does not call the guard"; fails=$((fails+1)); fi
+  local called=0 listed=0 reason=''
+  grep -Eq '^[^#]*bash eng/release-version-guard\.sh ' "$root/$1" && called=1
+  if [ -e "$exceptions" ] && grep -qF -- "$1:" "$exceptions"; then
+    listed=1; reason="$(sed -n "s#^$1:[[:space:]]*##p" "$exceptions" | head -n 1)"
+  fi
+  if [ "$called" = 1 ] && [ "$listed" = 1 ]; then
+    echo "FAIL $1 calls the guard, but $(basename "$exceptions") says it does not"; fails=$((fails+1))
+  elif [ "$called" = 1 ]; then echo "PASS called-by $1"
+  elif [ "$listed" = 1 ] && [ -n "$reason" ]; then
+    echo "SKIP $1 does not call the guard: $reason"
+    [ -z "${GITHUB_ACTIONS:-}" ] || echo "::warning::$1 does not call the version guard: $reason"
+  elif [ "$listed" = 1 ]; then echo "FAIL $1 is listed as not wired without a reason"; fails=$((fails+1))
+  else echo "FAIL $1 does not call the guard"; fails=$((fails+1)); fi
 }
 called_by eng/verify.sh
 called_by .github/workflows/deploy.yml
