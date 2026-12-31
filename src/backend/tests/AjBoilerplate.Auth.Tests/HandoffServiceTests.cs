@@ -160,10 +160,10 @@ public sealed class HandoffServiceTests
     [Fact]
     public async Task Handing_off_to_the_same_portal_is_a_local_redirect()
     {
-        var start = await _sut.BeginAsync(SourceHost, TestConfig.ClientId, "/budgets", SeedSource(), "same-origin", default);
+        var start = await _sut.BeginAsync(SourceHost, TestConfig.ClientId, "/orders", SeedSource(), "same-origin", default);
 
         Assert.Equal(HandoffStartStatus.SamePortal, start.Status);
-        Assert.Equal("/budgets", start.ReturnPath);
+        Assert.Equal("/orders", start.ReturnPath);
         Assert.Empty(_tickets.Tickets);
     }
 

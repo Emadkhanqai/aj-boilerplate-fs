@@ -156,7 +156,7 @@ public sealed class SessionValidatorTests
     public async Task Token_without_a_role_for_this_portal_ends_the_session_with_403()
     {
         Seed(TimeSpan.FromSeconds(60));
-        _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create("kc-user", Now + TimeSpan.FromMinutes(5), "cad", "focal_point"));
+        _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create("kc-user", Now + TimeSpan.FromMinutes(5), "catalogue", "approver"));
 
         var result = await _sut.ValidateAsync(_sid, default);
 
@@ -168,7 +168,7 @@ public sealed class SessionValidatorTests
     public async Task Force_refresh_flag_refreshes_even_a_fresh_token_and_clears_the_flag()
     {
         Seed(TimeSpan.FromMinutes(30), force: true);
-        var fresh = Jwt.Create("kc-user", Now + TimeSpan.FromMinutes(5), TestConfig.ClientId, "ba_manager");
+        var fresh = Jwt.Create("kc-user", Now + TimeSpan.FromMinutes(5), TestConfig.ClientId, "order_manager");
         _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, fresh);
 
         var result = await _sut.ValidateAsync(_sid, default);

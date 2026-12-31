@@ -42,7 +42,7 @@ public sealed class KeycloakOptions
     /// Why default-closed: behind a gateway, discovery can succeed in milliseconds while the
     /// <c>jwks_uri</c> it advertises never answers. The key fetch then stalls until the backchannel
     /// timeout (60 s by default, tried twice) and every authenticated request answers an unexplained
-    /// 401 — measured on the CAD portal at 120150 ms per request, with <c>IDX10500: Signature
+    /// 401 — measured at about 120 s per request, with <c>IDX10500: Signature
     /// validation failed. No security keys were provided</c> in the log. Setting this says the
     /// deployer has confirmed that <see cref="Authority"/>'s discovery document resolves AND
     /// advertises a reachable <c>jwks_uri</c> — the second half is the one that bites.
@@ -82,7 +82,7 @@ public sealed class KeycloakOptions
 
     /// <summary>
     /// <b>The explicit, logged acceptance that lets an environment outside Development fetch its JWKS
-    /// over plaintext <c>http</c>.</b> Defaults to <c>false</c>. Ported from the CAD portal.
+    /// over plaintext <c>http</c>.</b> Defaults to <c>false</c>.
     ///
     /// <para>
     /// A JWKS that arrives in plaintext can be substituted by anyone with network position on the

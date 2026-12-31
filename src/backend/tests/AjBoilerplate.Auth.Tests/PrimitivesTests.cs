@@ -12,14 +12,14 @@ public sealed class RedirectTargetTests
 {
     [Theory]
     [InlineData("/")]
-    [InlineData("/budgets/FY26-4412")]
+    [InlineData("/orders/AB26-4412")]
     [InlineData("/search?q=a%20b#top")]
     public void Local_paths_are_safe(string value) => Assert.True(RedirectTarget.IsSafe(value));
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("budgets")]
+    [InlineData("orders")]
     [InlineData("//evil.example")]
     [InlineData("/\\evil.example")]
     [InlineData("/ok\\..\\x")]
@@ -59,31 +59,31 @@ public sealed class JwtClaimsTests
     [Fact]
     public void Reads_sub_exp_and_only_this_clients_roles()
     {
-        var claims = JwtClaims.TryParse(Jwt.Create("kc-user", Exp, "ebudgeting", "requester", "ba_manager"))!;
+        var claims = JwtClaims.TryParse(Jwt.Create("kc-user", Exp, "orders", "requester", "order_manager"))!;
 
         Assert.Equal("kc-user", claims.Subject);
         Assert.Equal(Exp, claims.ExpiresAt);
-        Assert.Equal(new[] { "requester", "ba_manager" }, claims.ClientRoles("ebudgeting"));
-        Assert.Empty(claims.ClientRoles("cad"));
+        Assert.Equal(new[] { "requester", "order_manager" }, claims.ClientRoles("orders"));
+        Assert.Empty(claims.ClientRoles("catalogue"));
     }
 
     [Fact]
     public void Flat_roles_are_read_when_azp_names_this_client()
     {
-        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "ebudgeting", "requester", "budgets:edit"))!;
+        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "orders", "requester", "orders:edit"))!;
 
-        Assert.Equal("ebudgeting", claims.AuthorizedParty);
-        Assert.False(claims.IsForAnotherClient("ebudgeting"));
-        Assert.Equal(new[] { "requester", "budgets:edit" }, claims.ClientRoles("ebudgeting"));
+        Assert.Equal("orders", claims.AuthorizedParty);
+        Assert.False(claims.IsForAnotherClient("orders"));
+        Assert.Equal(new[] { "requester", "orders:edit" }, claims.ClientRoles("orders"));
     }
 
     [Fact]
     public void Flat_roles_are_ignored_when_azp_names_another_client()
     {
-        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "cad", "requester", "budgets:edit"))!;
+        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "catalogue", "requester", "orders:edit"))!;
 
-        Assert.True(claims.IsForAnotherClient("ebudgeting"));
-        Assert.Empty(claims.ClientRoles("ebudgeting"));
+        Assert.True(claims.IsForAnotherClient("orders"));
+        Assert.Empty(claims.ClientRoles("orders"));
     }
 
     [Fact]
@@ -91,16 +91,16 @@ public sealed class JwtClaimsTests
     {
         var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, azp: null, "requester"))!;
 
-        Assert.False(claims.IsForAnotherClient("ebudgeting"));
-        Assert.Empty(claims.ClientRoles("ebudgeting"));
+        Assert.False(claims.IsForAnotherClient("orders"));
+        Assert.Empty(claims.ClientRoles("orders"));
     }
 
     [Fact]
     public void Neither_role_claim_present_is_no_roles()
     {
-        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "ebudgeting"))!;
+        var claims = JwtClaims.TryParse(Jwt.CreateFlat("kc-user", Exp, "orders"))!;
 
-        Assert.Empty(claims.ClientRoles("ebudgeting"));
+        Assert.Empty(claims.ClientRoles("orders"));
     }
 
     [Theory]
@@ -124,17 +124,17 @@ public sealed class JwtClaimsTests
 
     [Theory]
     [InlineData("""{"sub":"kc-user","exp":1758542700,"azp":7,"roles":["requester"]}""")]
-    [InlineData("""{"sub":"kc-user","exp":1758542700,"azp":"ebudgeting","roles":"requester"}""")]
-    [InlineData("""{"sub":"kc-user","exp":1758542700,"azp":"ebudgeting","roles":[1,null,{}]}""")]
-    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":"ebudgeting"}""")]
-    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":{"ebudgeting":"requester"}}""")]
-    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":{"ebudgeting":{"roles":"requester"}}}""")]
+    [InlineData("""{"sub":"kc-user","exp":1758542700,"azp":"orders","roles":"requester"}""")]
+    [InlineData("""{"sub":"kc-user","exp":1758542700,"azp":"orders","roles":[1,null,{}]}""")]
+    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":"orders"}""")]
+    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":{"orders":"requester"}}""")]
+    [InlineData("""{"sub":"kc-user","exp":1758542700,"resource_access":{"orders":{"roles":"requester"}}}""")]
     public void Wrong_typed_role_claims_are_no_roles_not_a_throw(string payloadJson)
     {
         var claims = JwtClaims.TryParse(Jwt.CreateRaw(payloadJson))!;
 
         Assert.NotNull(claims);
-        Assert.Empty(claims.ClientRoles("ebudgeting"));
+        Assert.Empty(claims.ClientRoles("orders"));
     }
 }
 

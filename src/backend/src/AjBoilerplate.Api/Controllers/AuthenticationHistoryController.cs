@@ -10,7 +10,7 @@ namespace AjBoilerplate.Api.Controllers;
 
 /// <summary>
 /// Administration → Sign-in history: who signed in when, and how each session ended. One row per session
-/// (the shape USP-Core and CAD settled on). Read-only: nothing writes here but the sign-in recorder and the
+/// (the shape the USP platform settled on). Read-only: nothing writes here but the sign-in recorder and the
 /// Auth service's session-ended receiver (<see cref="AuthBackendIntegrationController"/>).
 /// <see cref="Policies.AdminAccess"/>, the same seats that open every other administrative surface.
 /// </summary>

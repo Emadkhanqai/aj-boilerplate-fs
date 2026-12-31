@@ -119,7 +119,7 @@ public sealed class AuthenticationEvent
     /// <summary>
     /// The Result the history shows: <c>Failure</c> only when the system signed the person out, because
     /// then their sign-in was no longer accepted; <c>Success</c> for an open session, a logout and an
-    /// expiry (the session ending as designed). E-Budgeting's and CAD's mapping, verbatim.
+    /// expiry (the session ending as designed).
     /// </summary>
     public string Result => EndReason == SessionEndReasons.SignedOutBySystem
         ? AuthenticationEventResults.Failure

@@ -28,7 +28,7 @@ public sealed class LoginStateSizeTests
     [Fact]
     public async Task A_return_path_at_the_bound_is_kept()
     {
-        var rd = "/budgets?" + new string('q', 1024 - "/budgets?".Length);
+        var rd = "/orders?" + new string('q', 1024 - "/orders?".Length);
 
         await _sut.BeginAsync(rd, SignInPrompt.None, default);
 

@@ -16,7 +16,7 @@ namespace AjBoilerplate.Api.Identity;
 /// <list type="bullet">
 /// <item><see cref="EventsKey"/> (the default): a shared secret the sender puts in <c>X-Auth-Events-Key</c>.
 /// From the secrets provider; never a file, never logged.</item>
-/// <item>A Google ID token (opt-in, as USP's CAD does it): <see cref="Audience"/> this service's own origin(s)
+/// <item>A Google ID token (opt-in): <see cref="Audience"/> this service's own origin(s)
 /// AND <see cref="AllowedCallerEmail"/> the one service account allowed to call.</item>
 /// </list>
 /// With neither configured the endpoint does not exist (404); with the key set and a wrong key it is 401.
@@ -161,7 +161,7 @@ public sealed class AuthBackendIntegrationEnabledMiddleware
 }
 
 /// <summary>
-/// The Google-ID-token way in, ported from CAD's <c>GoogleIdTokenScheme</c>: signature, issuer, audience and
+/// The Google-ID-token way in: signature, issuer, audience and
 /// expiry from Google's keys, THEN the caller's verified e-mail equal to the one allowed service account.
 /// Neither check stands in for the other. Registered as an ADDITIONAL scheme, opt-in per endpoint; Keycloak
 /// stays the default for everything else.

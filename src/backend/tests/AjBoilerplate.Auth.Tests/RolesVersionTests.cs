@@ -59,17 +59,17 @@ public sealed class RolesVersionTests
     [Fact]
     public void The_same_roles_on_another_client_give_another_value()
     {
-        var ebudgeting = _sut.For(Jwt.Create("u1", Exp, "ebudgeting", "admin"), "ebudgeting");
-        var cad = _sut.For(Jwt.Create("u1", Exp, "cad", "admin"), "cad");
+        var orders = _sut.For(Jwt.Create("u1", Exp, "orders", "admin"), "orders");
+        var catalogue = _sut.For(Jwt.Create("u1", Exp, "catalogue", "admin"), "catalogue");
 
-        Assert.NotEqual(ebudgeting, cad);
+        Assert.NotEqual(orders, catalogue);
     }
 
     [Fact]
     public void No_role_for_the_client_or_an_unreadable_token_gives_no_value()
     {
         Assert.Null(For("u1", Exp));
-        Assert.Null(_sut.For(Jwt.Create("u1", Exp, "cad", "requester"), TestConfig.ClientId));
+        Assert.Null(_sut.For(Jwt.Create("u1", Exp, "catalogue", "requester"), TestConfig.ClientId));
         Assert.Null(_sut.For("not-a-jwt", TestConfig.ClientId));
         Assert.Null(_sut.For(null, TestConfig.ClientId));
     }

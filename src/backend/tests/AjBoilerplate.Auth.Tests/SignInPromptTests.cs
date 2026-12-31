@@ -8,7 +8,7 @@ public sealed class SignInPromptTests
     private static EntraClient Client()
     {
         var options = TestConfig.Options();
-        options.Entra.Authority = "https://idp.example/tenant/B2C_1A_GENERIC-SIGNIN";
+        options.Entra.Authority = "https://idp.example/tenant/B2C_1A_SAMPLE-SIGNIN";
         options.Entra.ClientId = "client-abc";
         options.Entra.ClientSecret = "not-used-on-this-path";
         return new EntraClient(new HttpClient(), TestConfig.Wrap(options), NullLogger<EntraClient>.Instance);

@@ -22,7 +22,7 @@ public sealed class SignInServiceTests
         _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create("kc-user", Now.AddMinutes(5), TestConfig.ClientId, "requester"));
     }
 
-    private async Task<(string State, string Binding)> StartAsync(string? rd = "/budgets/FY26-4412")
+    private async Task<(string State, string Binding)> StartAsync(string? rd = "/orders/AB26-4412")
     {
         var start = await _sut.BeginAsync(rd, SignInPrompt.None, default);
         Assert.NotNull(start.AuthorizeUrl);
@@ -69,7 +69,7 @@ public sealed class SignInServiceTests
         var result = await _sut.CompleteAsync(state, "code", binding, default);
 
         Assert.Equal(LoginCompletionStatus.SignedIn, result.Status);
-        Assert.Equal("/budgets/FY26-4412", result.ReturnPath);
+        Assert.Equal("/orders/AB26-4412", result.ReturnPath);
         var session = _sessions.Sessions[SessionIds.StorageKey(result.SessionId!)];
         Assert.Equal("kc-user", session.Subject);
         Assert.Equal("entra-rt-1", session.EntraRefreshToken);
@@ -101,7 +101,7 @@ public sealed class SignInServiceTests
     [Fact]
     public async Task No_role_for_the_portal_is_403_not_a_redirect()
     {
-        _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create("kc-user", Now.AddMinutes(5), "cad", "focal_point"));
+        _keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create("kc-user", Now.AddMinutes(5), "catalogue", "approver"));
         var (state, binding) = await StartAsync();
 
         var result = await _sut.CompleteAsync(state, "code", binding, default);
