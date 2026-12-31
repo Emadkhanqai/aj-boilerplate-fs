@@ -17,7 +17,11 @@ cat > "$w/bin/gh" <<STUB
 echo "\$*" >> "$w/gh.log"
 expr=""; prev=""
 for a in "\$@"; do [ "\$prev" = --jq ] && expr="\$a"; prev="\$a"; done
-[ -e "$w/gh.fail" ] && { echo "HTTP 502" >&2; exit 1; }
+# gh.failn = how many calls still fail; only calls whose arguments contain the text of gh.match (empty: any call).
+left=\$(cat "$w/gh.failn" 2>/dev/null || echo 0); match=\$(cat "$w/gh.match" 2>/dev/null)
+if [ "\$left" -gt 0 ] && [[ "\$*" == *"\$match"* ]]; then
+  echo \$((left-1)) > "$w/gh.failn"; cat "$w/gh.err" >&2; exit 1
+fi
 case "\$*" in
   *"/jobs?"*) jq -r "\$expr" "$w/jobs.json" ;;
   *"/actions/runs?"*) jq -r "\$expr" "$w/runs.json" ;;
@@ -48,7 +52,7 @@ check() {
   local name="$1" want="$2" text="$3" rc left; shift 3
   : > "$w/gh.log"
   out="$(env PATH="$w/bin:$PATH" VERIFY_REPO=o/r VERIFY_POLL=0 VERIFY_APPEAR_TIMEOUT="${APPEAR:-0}" \
-         VERIFY_TIMEOUT="${LIMIT:-30}" bash eng/verify.sh "$@" 2>&1)"; rc=$?
+         VERIFY_TIMEOUT="${LIMIT:-30}" VERIFY_API_WAIT="${WAIT:-0}" bash eng/verify.sh "$@" 2>&1)"; rc=$?
   left="$(git ls-remote --heads origin 'verify/*' | grep -c .)"
   if [ "$rc" = "$want" ] && grep -qF -- "$text" <<<"$out" && [ "$left" = 0 ]; then echo "PASS $name  rc=$rc"; else
     echo "FAIL $name  rc=$rc (want $want), want text '$text', verify branches left: $left, got:"; sed 's/^/     | /' <<<"$out"
@@ -89,7 +93,43 @@ runs "$(r 1 Verify in_progress "" $NEW)"
 LIMIT=1 check timeout 1 "timed out after 1s with 1 run(s) not completed"
 if grep -q 'X POST repos/o/r/actions/runs/1/cancel' "$w/gh.log"; then echo "PASS timeout-cancels-the-run"; else
   echo "FAIL timeout-cancels-the-run"; fails=$((fails+1)); fi
-touch "$w/gh.fail"; check api-error 1 "the GitHub API call failed: HTTP 502"; rm "$w/gh.fail"
+# A failed API call is retried; only several in a row end the run, and never as a pass.
+breaks() { echo "$1" > "$w/gh.failn"; printf '%s' "${2:-}" > "$w/gh.match"; echo "${3:-HTTP 502}" > "$w/gh.err"; }
+cancels() { grep -c 'X POST repos/o/r/actions/runs/1/cancel' "$w/gh.log"; }
+is() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: got '$2', want '$3'"; fails=$((fails+1)); fi; }
+
+runs "$(r 1 Verify completed success $NEW)"
+breaks 1;   check one-failed-poll-then-success 0 "verify: PASS"
+has         and-says-it-retried "call failed (1 of 5), trying again"
+breaks 4;   check four-in-a-row-then-success 0 "verify: PASS"
+breaks 999; check persistent-api-error 1 "the GitHub API call failed 5 time(s) in a row: HTTP 502"
+hasnt       persistent-api-error-is-no-pass "verify: PASS"
+breaks 999 "" "Bad credentials (HTTP 401)"; check bad-login-ends-sooner 1 "failed 2 time(s) in a row: Bad credentials"
+breaks 999 "" "Not Found (HTTP 404)";       check not-found-ends-sooner 1 "failed 2 time(s) in a row: Not Found"
+breaks 1   # one failure: a retry would succeed, so the message shows that none was started
+WAIT=60 LIMIT=1 check no-retry-past-the-timeout 1 "failed 1 time(s) in a row"
+
+runs "$(r 1 Verify in_progress "" $NEW)"
+breaks 5;   check gives-up-then-cancels 1 "failed 5 time(s) in a row"
+is          the-run-is-cancelled-once "$(cancels)" 1
+breaks 1 "/cancel"
+LIMIT=1 check a-failed-cancel-is-retried 1 "timed out after 1s"
+is          and-then-succeeds "$(cancels)" 2
+has         and-is-reported "cancelled run 1"
+
+echo '{"jobs":[{"name":"Unit tests","conclusion":"failure","html_url":"j/1"}]}' > "$w/jobs.json"
+runs "$(r 1 Verify completed failure $NEW)"
+breaks 1;          check failing-run-after-a-failed-poll 1 "job failure: Unit tests"
+breaks 1 "/jobs?"; check job-listing-fails-once 1 "job failure: Unit tests"
+breaks 999 "/jobs?"; check job-listing-always-fails 1 "could not list the jobs of run 1"
+hasnt       unlisted-jobs-are-not-called-rejected "GitHub rejected"
+has         and-the-run-still-fails "did not succeed"
+
+runs "$(r 1 Verify completed success $NEW)"
+breaks 1 "created_at <";   check earlier-list-fails-once 0 "verify: PASS"
+hasnt       no-note-after-a-retry "could not be listed"
+breaks 999 "created_at <"; check earlier-list-always-fails 0 "earlier attempts of this commit could not be listed"
+breaks 0
 
 runs "$(r 1 Verify completed success $NEW)"
 git push -q origin "main:refs/heads/verify/${head:0:12}"

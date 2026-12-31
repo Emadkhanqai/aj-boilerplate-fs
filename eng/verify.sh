@@ -14,7 +14,9 @@
 #   3. a commit whose VERSION is already tagged on another commit (eng/release-version-guard.sh);
 #   4. pushes that exact commit to verify/<12-character sha>, deleting a leftover branch of that name first;
 #   5. waits for every workflow run of that commit on that branch created at or after this push. An earlier attempt on
-#      the same commit cannot fail this one, and cannot pass for it either;
+#      the same commit cannot fail this one, and cannot pass for it either. A GitHub API call that fails is tried
+#      again: by default five failures in a row, 30 seconds apart (about two minutes), end the run as failed. An
+#      authentication or not-found answer (HTTP 401, 404) ends it after the second;
 #   6. prints each run, and the name of every job that did not succeed. Earlier red attempts on the same commit are
 #      REPORTED, because a commit that is red once and green once has a flaky test;
 #   7. deletes the branch, pass or fail, and cancels anything still running if interrupted.
@@ -30,6 +32,8 @@
 #   VERIFY_APPEAR_TIMEOUT   seconds to wait for `Verify` to appear        default: 180
 #   VERIFY_TIMEOUT          seconds to wait for every run to finish       default: 5400
 #   VERIFY_POLL             seconds between polls                         default: 20
+#   VERIFY_API_TRIES        failed GitHub API calls in a row that end it  default: 5
+#   VERIFY_API_WAIT         seconds before a failed call is tried again   default: 30
 #
 # Needs git, and gh signed in. It holds no secret and prints none.
 set -uo pipefail
@@ -39,6 +43,9 @@ BASE="${VERIFY_BASE:-main}"
 APPEAR_TIMEOUT="${VERIFY_APPEAR_TIMEOUT:-180}"
 TIMEOUT="${VERIFY_TIMEOUT:-5400}"
 POLL="${VERIFY_POLL:-20}"
+API_TRIES="${VERIFY_API_TRIES:-5}"
+API_WAIT="${VERIFY_API_WAIT:-30}"
+DEADLINE=""   # while waiting for the runs: no retry is started that would pass the timeout
 REQUIRED="Verify"
 
 say()    { printf '%s\n' "$*"; }
@@ -91,15 +98,42 @@ FINISHED=0
 ERR=$(mktemp) || refuse "mktemp failed."
 api_runs() { gh api "repos/$REPO/actions/runs?head_sha=$SHA&branch=$BRANCH&event=push&per_page=100" --jq "$1"; }
 
+# Runs a GitHub call and prints its answer. One failed call says nothing about the runs, and giving up on it would
+# cancel them, so it is tried again. On giving up: returns 1, prints nothing, and $ERR says how often and why.
+gh_retry() {
+  local n=1 max out why
+  while :; do
+    if out=$("$@" 2> "$ERR"); then printf '%s\n' "$out"; return 0; fi
+    why=$(head -c 300 "$ERR")
+    max=$API_TRIES
+    # waiting does not repair a bad login or a wrong repository name; one more try covers a momentary answer
+    if [ "$max" -gt 2 ] && grep -Eq 'HTTP (401|404)' "$ERR"; then max=2; fi
+    [ "$n" -ge "$max" ] && break
+    [ -n "$DEADLINE" ] && [ $(( $(date +%s) + API_WAIT )) -ge "$DEADLINE" ] && break
+    printf 'verify: GitHub API call failed (%s of %s), trying again in %ss: %s\n' "$n" "$max" "$API_WAIT" "$why" >&2
+    sleep "$API_WAIT"
+    n=$((n+1))
+  done
+  printf '%s time(s) in a row: %s' "$n" "$why" > "$ERR"
+  return 1
+}
+
 cleanup() {
   rc=$?
   trap '' INT TERM
   if [ "$PUSHED" -eq 1 ]; then
     if [ "$FINISHED" -eq 0 ]; then
-      # Interrupted or timed out: leave no runner working for nobody.
-      for id in $(api_runs '.workflow_runs[] | select(.status != "completed") | .id' 2>/dev/null); do
-        gh api -X POST "repos/$REPO/actions/runs/$id/cancel" >/dev/null 2>&1 && say "cancelled run $id"
-      done
+      # Interrupted, timed out or unable to read: leave no runner working for nobody.
+      DEADLINE=""
+      [ "$API_TRIES" -gt 3 ] && API_TRIES=3
+      if ids=$(gh_retry api_runs '.workflow_runs[] | select(.status != "completed") | .id'); then
+        for id in $ids; do
+          if gh_retry gh api -X POST "repos/$REPO/actions/runs/$id/cancel" >/dev/null; then say "cancelled run $id"
+          else fail "could not cancel run $id: $(cat "$ERR")"; fi
+        done
+      else
+        fail "could not list the runs to cancel; look for runs of $BRANCH in Actions. $(cat "$ERR")"
+      fi
     fi
     if git -C "$ROOT" push --quiet "$REMOTE" --delete "$BRANCH" 2>/dev/null; then
       say "deleted $REMOTE/$BRANCH"
@@ -129,12 +163,13 @@ say "pushed:  $SHA -> $REMOTE/$BRANCH"
 # --- 5. wait. One line per run: id, name, status, conclusion, url, attempt (tab separated)
 FIELDS='[.id, .name, .status, (.conclusion // "-"), .html_url, .run_attempt] | @tsv'
 start=$(date +%s)
+DEADLINE=$(( start + TIMEOUT ))
 settled=0
 while :; do
-  elapsed=$(( $(date +%s) - start ))
-  if ! list=$(api_runs ".workflow_runs[] | select(.created_at >= \"$SINCE\") | $FIELDS" 2> "$ERR"); then
-    fail "the GitHub API call failed: $(head -c 300 "$ERR")"; exit 1
+  if ! list=$(gh_retry api_runs ".workflow_runs[] | select(.created_at >= \"$SINCE\") | $FIELDS"); then
+    fail "the GitHub API call failed $(cat "$ERR"). Not observed to pass."; exit 1
   fi
+  elapsed=$(( $(date +%s) - start ))   # after the call: its retries count towards both time limits
   total=$(printf '%s\n' "$list" | grep -c . || true)
   open=$(printf '%s\n' "$list" | awk -F'\t' 'NF && $3 != "completed" {n++} END {print n+0}')
   seen=$(printf '%s\n' "$list" | awk -F'\t' -v n="$REQUIRED" '$2 == n {f=1} END {print f+0}')
@@ -157,6 +192,7 @@ while :; do
   sleep "$POLL"
 done
 FINISHED=1
+DEADLINE=""
 
 # --- 6. report
 say ""
@@ -170,20 +206,24 @@ while IFS=$'\t' read -r id name _ conclusion url attempt; do
   run $id is on attempt $attempt: an earlier attempt of it was re-run  $url"
   [ "$conclusion" = success ] && continue
   bad=1
-  jobs=$(gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --paginate --jq \
-    '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "      job \(.conclusion // .status): \(.name)  \(.html_url)"' \
-    < /dev/null 2> "$ERR") || fail "could not list the jobs of run $id: $(head -c 300 "$ERR")"
+  if ! jobs=$(gh_retry gh api "repos/$REPO/actions/runs/$id/jobs?per_page=100" --paginate --jq \
+      '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "      job \(.conclusion // .status): \(.name)  \(.html_url)"' \
+      < /dev/null); then
+    fail "could not list the jobs of run $id: the call failed $(cat "$ERR")"
+    say "      (jobs not listed; open the run)"
+    continue
+  fi
   # A run GitHub rejects at start-up (a called workflow asking for a permission its caller did not grant, for example)
   # has no jobs at all.
   say "${jobs:-      (no failing job listed; '$conclusion' with no jobs means GitHub rejected the workflow before it started: open the run)}"
 done <<< "$list"
 
-if earlier=$(api_runs ".workflow_runs[] | select(.created_at < \"$SINCE\" and .conclusion != \"success\") | \"  \(.conclusion // .status) \(.name) \(.created_at)  \(.html_url)\"" 2> "$ERR"); then
+if earlier=$(gh_retry api_runs ".workflow_runs[] | select(.created_at < \"$SINCE\" and .conclusion != \"success\") | \"  \(.conclusion // .status) \(.name) \(.created_at)  \(.html_url)\""); then
   flaky="$flaky${earlier:+
 $earlier}"
 else
-  flaky="$flaky
-  (earlier attempts could not be listed: $(head -c 300 "$ERR"))"
+  say ""
+  say "NOTE: earlier attempts of this commit could not be listed, so a flaky test may be unreported: the call failed $(cat "$ERR")"
 fi
 if [ -n "$flaky" ]; then
   say ""

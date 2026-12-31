@@ -46,6 +46,8 @@ every run and every failing job, and deletes the branch. Nothing is deployed.
 | 1 | a run failed, was cancelled or timed out, or **no run appeared**. Silence is never a pass |
 | 2 | refused before pushing: uncommitted changes, the commit does not contain the current `main`, or its `VERSION` is already released |
 
+- **A failed GitHub API call is tried again.** Five failures in a row, 30 seconds apart, end the run as failed
+  (two for HTTP 401 or 404). It never passes without having read the runs.
 - **It pushes a branch.** Any rule your team has about approving pushes applies to it.
 - **It does not replace the pull request.** Review by a person stays the way into `main`.
 - **It does not scan the container images.** `supply-chain.yml` does, on the pull request, so a commit can pass here

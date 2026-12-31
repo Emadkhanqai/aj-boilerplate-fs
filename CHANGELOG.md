@@ -72,6 +72,27 @@ Nothing yet.
 
 ---
 
+## [1.1.1] — 2026-12-31
+
+**One failed GitHub API call no longer fails a verification run.** Nothing else changes, and you do not have
+to change anything.
+
+### Fixed
+
+- **`eng/verify.sh` gave up on the first API call that failed.** It then cancelled the CI run and deleted the
+  `verify/` branch, although nothing was wrong with the commit. A failed call is now tried again: five failures
+  in a row, 30 seconds apart (about two minutes), end the run as failed, and an HTTP 401 or 404 ends it after
+  the second. `VERIFY_API_TRIES` and `VERIFY_API_WAIT` change the two numbers. It still never passes without
+  having read the runs.
+- When the jobs of a failed run cannot be listed, it now says so instead of saying that GitHub rejected the
+  workflow. When earlier attempts cannot be listed, it says that instead of warning about a flaky test.
+
+### Upgrade steps
+
+Take `eng/verify.sh`, `eng/test-verify.sh` and `docs/ci-gate-and-releases.md`.
+
+---
+
 ## [1.1.0] — 2026-12-31
 
 **The full test suite now runs on your commit before you open a pull request, every build carries a
@@ -496,7 +517,8 @@ Stated here rather than discovered later:
   repositories but three files still need a human on every run, and nothing checks the
   published repositories for drift after the fact.
 
-[Unreleased]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v0.1.1...v1.0.0
 [0.1.1]: https://github.com/<your-org>/aj-boilerplate-fs/compare/v0.1.0...v0.1.1
