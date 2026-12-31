@@ -57,9 +57,10 @@ The target depends on `CLOUD_PROVIDER` — see [`../standards/cloud.md`](../stan
   The [`block-dangerous`](../hooks/block-dangerous.sh) hook refuses production cloud operations
   and `terraform apply` for exactly this reason.
 - Promote dev → staging → production, the **same image** each time. Never rebuild for production and
-  never deploy straight to it. On Google Cloud the Deploy workflow does the copying and holds production until
-  the tag `v<VERSION>` is pushed ([how](../../docs/ci-gate-and-releases.md)); pushing that tag is a push and
-  needs the same approval. On Azure nothing enforces this: `API_IMAGE` must name the image staging accepted.
+  never deploy straight to it. On Google Cloud the Deploy workflow of `aj-boilerplate-fs` does the copying and
+  holds production until the tag `v<VERSION>` is pushed ([how, and which repository has
+  it](../../docs/ci-gate-and-releases.md)). Pushing that tag is a push and needs the same approval. Everywhere
+  else, Azure included, nothing enforces this: the images you name must be the ones staging accepted.
 - A change to live data needs the checks in
   [`../standards/business-rules.md`](../standards/business-rules.md) first.
 

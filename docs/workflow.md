@@ -277,9 +277,10 @@ Deployment is a separate workflow. `deploy.yml` chains `dev → staging → prod
 reusable `deploy-environment.yml`. **The approval gate is GitHub's own environment protection
 rules** — create `dev`, `staging`, and `prod` under *Settings → Environments* and add required
 reviewers to `staging` and `prod`. Without those rules a merge reaches staging unreviewed on both
-clouds, and on **Azure** it goes straight on to production. On **Google Cloud** production also needs
-the release tag `v<VERSION>` on that commit, and receives the image dev built. How that works, and what
-still stops a deployment today, is in [ci-gate-and-releases.md](ci-gate-and-releases.md).
+clouds, and goes straight on to production. The one exception is **Google Cloud in
+`aj-boilerplate-fs`**: there production also needs the release tag `v<VERSION>` on that commit, and
+receives the image dev built. How that works, which repository has it, and what still stops a deployment
+today, is in [ci-gate-and-releases.md](ci-gate-and-releases.md).
 
 ### A note on SonarQube: Community Edition
 
