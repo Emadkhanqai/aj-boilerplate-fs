@@ -9,6 +9,7 @@ using AjBoilerplate.Infrastructure.Cloud;
 using AjBoilerplate.Infrastructure.Health;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Serilog;
 
@@ -102,6 +103,9 @@ builder.Services.AddApiAuthentication(builder.Configuration, builder.Environment
 // Idempotency-Key handling for unsafe requests (see IdempotencyMiddleware, wired below).
 builder.Services.Configure<IdempotencyOptions>(builder.Configuration.GetSection(IdempotencyOptions.SectionName));
 
+// The release this image was built as (VERSION, CI run number, commit). See VersionController.
+builder.Services.Configure<ReleaseOptions>(builder.Configuration.GetSection(ReleaseOptions.SectionName));
+
 // Transactional-outbox dispatcher. A publish failure for one message, or a whole bad tick, never
 // crashes this hosted service; it just retries on the next interval.
 builder.Services.AddHostedService<OutboxDispatcherHostedService>();
@@ -114,6 +118,11 @@ var app = builder.Build();
 // thing to be wrong about silently.
 var selectedCloud = (builder.Configuration.GetSection(CloudOptions.SectionName).Get<CloudOptions>() ?? new CloudOptions()).Resolve();
 app.Logger.LogInformation("Cloud provider: {CloudProvider} (set CLOUD_PROVIDER to change).", selectedCloud);
+
+var release = app.Services.GetRequiredService<IOptions<ReleaseOptions>>().Value;
+app.Logger.LogInformation(
+    "Release: v{ReleaseVersion} (build {ReleaseBuild}, commit {ReleaseCommit}).",
+    release.Version, release.Build, release.Commit);
 
 // AddInfrastructure silently falls back to an in-memory distributed cache when
 // ConnectionStrings:Redis is unset — correct for a single Development instance, but a deployed

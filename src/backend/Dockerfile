@@ -19,6 +19,19 @@ WORKDIR /app
 USER $APP_UID
 
 COPY --from=build /app/publish .
+
+# The release this image is (GET /api/v1/version and the start-up log). Pass all three when building a release image;
+# without them the image says it is a `dev` build. See docs/ci-gate-and-releases.md. Declared after the COPY so that a
+# new build number does not invalidate the layers above.
+ARG RELEASE_VERSION=dev
+ARG RELEASE_BUILD=0
+ARG RELEASE_COMMIT=unknown
+ENV Release__Version=$RELEASE_VERSION \
+    Release__Build=$RELEASE_BUILD \
+    Release__Commit=$RELEASE_COMMIT
+LABEL org.opencontainers.image.version=$RELEASE_VERSION \
+      org.opencontainers.image.revision=$RELEASE_COMMIT
+
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "AjBoilerplate.Api.dll"]

@@ -3051,6 +3051,99 @@
           }
         }
       }
+    },
+    "/api/v1/version": {
+      "get": {
+        "tags": [
+          "Version"
+        ],
+        "summary": "The version, build number and commit this API was built from.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ReleaseInfoResponse"
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "statusCode": {
+                      "type": "integer"
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "default": false
+                    },
+                    "message": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "nullable": true
+                    },
+                    "code": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "timestamp": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "traceId": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3614,6 +3707,28 @@
         },
         "additionalProperties": { }
       },
+      "ReleaseInfoResponse": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "`MAJOR.MINOR.PATCH` from the repository's `VERSION` file, or `dev` for a build\n            that is not a release build.",
+            "nullable": true
+          },
+          "build": {
+            "type": "integer",
+            "description": "The CI run number that built the image; 0 for a build that is not a release build.",
+            "format": "int32"
+          },
+          "commit": {
+            "type": "string",
+            "description": "The first 7 characters of the commit; `unknown` for a build that is not a release build.",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "The release this API was built from."
+      },
       "SetUserGroupsRequest": {
         "type": "object",
         "properties": {
@@ -3781,6 +3896,9 @@
     },
     {
       "name": "UserAdmin"
+    },
+    {
+      "name": "Version"
     }
   ]
 }

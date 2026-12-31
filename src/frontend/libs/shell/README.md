@@ -12,6 +12,8 @@ The authenticated application chrome: sidebar, top bar, and the routed content a
   set to a non-empty value and is cleared **only** on a deliberate dismiss; see
   [`docs/whats-new.md`](../../../../docs/whats-new.md).
 - `sidebar.ts` / `top-bar.ts` — presentation only.
+- `app-footer/` — one line naming the release this page came from, `v1.1.0 (build 42)`, or `Local build`. The values
+  arrive at runtime from `env.js`; see [`docs/ci-gate-and-releases.md`](../../../../docs/ci-gate-and-releases.md).
 
 - `role-change/` — the blocking dialogs and the two watchers wired in `app.config.ts`:
   `RoleChangeWatcher` polls `/auth/roles-version` every 15 s while the tab is visible (and after any

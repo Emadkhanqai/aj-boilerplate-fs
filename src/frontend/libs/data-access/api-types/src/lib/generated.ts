@@ -1747,6 +1747,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The version, build number and commit this API was built from. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            success?: boolean;
+                            data?: components["schemas"]["ReleaseInfoResponse"];
+                            message?: string | null;
+                            errors?: string[] | null;
+                            statusCode?: number;
+                            code?: string | null;
+                            /** Format: date-time */
+                            timestamp?: string;
+                            traceId?: string | null;
+                        };
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @default false */
+                            success: boolean;
+                            message?: string | null;
+                            errors?: string[] | null;
+                            code?: string | null;
+                            /** Format: date-time */
+                            timestamp?: string;
+                            traceId?: string | null;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2015,6 +2079,21 @@ export interface components {
             instance?: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** @description The release this API was built from. */
+        ReleaseInfoResponse: {
+            /**
+             * @description `MAJOR.MINOR.PATCH` from the repository's `VERSION` file, or `dev` for a build
+             *                 that is not a release build.
+             */
+            version?: string | null;
+            /**
+             * Format: int32
+             * @description The CI run number that built the image; 0 for a build that is not a release build.
+             */
+            build?: number;
+            /** @description The first 7 characters of the commit; `unknown` for a build that is not a release build. */
+            commit?: string | null;
         };
         /**
          * @description `PUT /api/v1/admin/users/{subject}/groups`. The full set the person should hold; an empty
