@@ -52,7 +52,7 @@ class Case(unittest.TestCase):
     def script(self, name):
         (self.dir / "d.json").write_text(json.dumps(self.data))
         (self.dir / "c.json").write_text(json.dumps(self.cfg))
-        r = subprocess.run([sys.executable, "-I", str(SKILL / "scripts" / name), str(self.dir / "c.json")], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-I", str(SKILL / "scripts" / name), str(self.dir / "c.json")], capture_output=True, text=True, timeout=60)
         self.assertNotIn("Traceback", r.stderr)
         return r.returncode, r.stdout, r.stderr
 
@@ -113,6 +113,24 @@ class Board(Case):
         self.data["pages"] = [{"issues": [ticket("AA-1", "To Do", "ready")], "isLast": False, "nextPageToken": "1"},
                               {"issues": [ticket("AA-2", "To Do", "ready")], "isLast": True}]
         self.assertEqual(2, len(json.loads(self.script("board.py")[1])["plan"]["picks"]["AA"]))
+
+    def test_a_page_token_without_islast_means_more_pages(self):
+        self.cfg["boards"].pop("BB")
+        self.data["pages"] = [{"issues": [ticket("AA-1", "To Do", "ready")], "nextPageToken": "1"},
+                              {"issues": [ticket("AA-2", "To Do", "ready")]}]
+        self.assertEqual(["AA-1", "AA-2"], [t["key"] for t in json.loads(self.script("board.py")[1])["plan"]["picks"]["AA"]])
+
+    def test_islast_true_stops_even_with_a_token(self):
+        self.cfg["boards"].pop("BB")
+        self.data["pages"] = [{"issues": [ticket("AA-1", "To Do", "ready")], "isLast": True, "nextPageToken": "1"}, "fail"]
+        self.assertEqual(["AA-1"], [t["key"] for t in json.loads(self.script("board.py")[1])["plan"]["picks"]["AA"]])
+
+    def test_a_repeated_page_token_is_an_error_not_an_endless_loop(self):
+        self.data["pages"] = [{"issues": [], "nextPageToken": "1"}, {"issues": [], "nextPageToken": "2"},
+                              {"issues": [], "nextPageToken": "1"}]
+        rc, out, _ = self.script("board.py")
+        self.assertEqual(1, rc)
+        self.assertIn("the same page twice", out)
 
     def test_a_failed_or_partial_read_is_never_an_empty_board(self):
         for page in ("fail", {}, {"issues": [], "isLast": False}, {"issues": [{"key": "AA-1", "fields": {}}]}):

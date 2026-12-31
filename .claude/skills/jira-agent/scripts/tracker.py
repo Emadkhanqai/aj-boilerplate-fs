@@ -97,7 +97,7 @@ def call(cfg, tool, args):
 
 def search(cfg, jql, fields):
     """Every issue of a search, all pages."""
-    issues, token = [], None
+    issues, token, seen = [], None, set()
     while True:
         args = {"jql": jql, "fields": fields, "max_results": 100}
         if token:
@@ -106,9 +106,11 @@ def search(cfg, jql, fields):
         if not isinstance(data.get("issues"), list):
             raise TrackerError("the search answer has no list of issues")
         issues += data["issues"]
-        following = data.get("nextPageToken")
-        if data.get("isLast") is False and (not following or following == token):
-            raise TrackerError("the search has more pages but gives no way to read them")
-        token = following
-        if data.get("isLast", True) or not token:
+        token = data.get("nextPageToken")
+        if data.get("isLast") is True or (not token and data.get("isLast") is not False):
             return issues
+        if not token:
+            raise TrackerError("the search has more pages but gives no way to read them")
+        if token in seen:
+            raise TrackerError("the search returned the same page twice")
+        seen.add(token)
