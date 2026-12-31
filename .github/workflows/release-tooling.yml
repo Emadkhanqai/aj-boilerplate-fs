@@ -1,0 +1,41 @@
+name: Release tooling
+
+# Tests the scripts that decide whether a commit is verified, whether a version may be built, and
+# whether an image may reach staging or prod. They are the gates, so they have a gate of their own.
+# No cloud credential, no network beyond the checkout: every test uses stubs and throwaway repositories.
+
+on:
+  pull_request:
+    paths:
+      - 'eng/**'
+      - 'VERSION'
+      - 'infra/gcp/scripts/**'
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - 'eng/**'
+      - 'VERSION'
+      - 'infra/gcp/scripts/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run every script test
+        shell: bash
+        run: bash eng/test-all.sh

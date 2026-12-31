@@ -1,0 +1,50 @@
+name: Verify
+
+# The full CI on one exact commit, BEFORE it is proposed for main. Nothing is deployed from here.
+#
+# eng/verify.sh pushes the commit to verify/<12-character sha>, waits for this workflow, reports it
+# and deletes the branch. A pull request with exactly that content then skips its build and test
+# jobs (eng/already_verified.py). See docs/ci-gate-and-releases.md.
+#
+# It calls the CI workflows rather than copying them, so the two cannot drift apart. A caller job
+# must grant every permission a called job asks for; if one is missing GitHub rejects the whole run
+# at start-up, with no job to look at. `id-token` is deliberately not granted: nothing here can sign
+# in to a cloud.
+
+on:
+  push:
+    branches: ['verify/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend CI
+    uses: ./.github/workflows/backend-ci.yml
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  frontend:
+    name: Frontend CI
+    uses: ./.github/workflows/frontend-ci.yml
+    with:
+      full: true
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    secrets:
+      GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+
+  release-tooling:
+    name: Release tooling
+    uses: ./.github/workflows/release-tooling.yml

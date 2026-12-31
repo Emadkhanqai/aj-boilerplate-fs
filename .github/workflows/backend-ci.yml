@@ -11,7 +11,8 @@ name: Backend CI
 #
 # Every gate runs on pull requests EXCEPT the SonarQube quality gate, which runs
 # only on pushes to main. That is a Community Build constraint, explained in full
-# above the `quality-gate` job.
+# above the `quality-gate` job. A pull request whose exact content eng/verify.sh already passed on
+# skips the build and test gates; see the `already-verified` job and docs/ci-gate-and-releases.md.
 #
 # Nothing here needs a cloud credential. See deploy.yml for the deployment path, which uses
 # GitHub OIDC and holds no long-lived credentials either.
@@ -29,6 +30,13 @@ on:
       - 'docs/api/openapi.json'
       - '.github/workflows/backend-ci.yml'
   workflow_dispatch:
+  # Called by verify.yml, which runs these jobs on a commit before it is proposed for main.
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        required: false
+      GITLEAKS_LICENSE:
+        required: false
 
 permissions:
   contents: read
@@ -48,6 +56,37 @@ env:
   SOLUTION: src/backend/AjBoilerplate.slnx
 
 jobs:
+  # --------------------------------------------------------------------------
+  # Did eng/verify.sh already pass on exactly this content? Then the build and test jobs below are
+  # skipped on the pull request, because Verify ran the same jobs, in full, on the same tree.
+  #
+  # Only `pull_request` can answer yes, and any doubt answers no: see eng/already_verified.py. This
+  # job itself is never skipped, because a skipped job skips everything that needs it. Not skipped
+  # either way: the dependency audit, the secret scan and code scanning, whose answers can change
+  # without a commit, and everything on a push to main.
+  # --------------------------------------------------------------------------
+  already-verified:
+    name: Already verified?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit, both its parents and the pull request's files are compared.
+          fetch-depth: 0
+
+      - id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 eng/already_verified.py
+
   # --------------------------------------------------------------------------
   # Gate 1 — restore. Fails fast on a bad feed or a broken project reference,
   # before any slower job spends runner time.
@@ -79,7 +118,8 @@ jobs:
   # --------------------------------------------------------------------------
   format:
     name: Format verification
-    needs: restore
+    needs: [restore, already-verified]
+    if: needs.already-verified.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -122,7 +162,8 @@ jobs:
   # --------------------------------------------------------------------------
   build:
     name: Build (warnings as errors)
-    needs: restore
+    needs: [restore, already-verified]
+    if: needs.already-verified.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
