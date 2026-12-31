@@ -2,11 +2,20 @@
   "_comment": "Copy to jira-agent.config.json at the project root. The first /jira-agent run fills it in by asking the user. The scripts refuse a value that still reads <like this>. It names people and boards: commit it to a private repository only.",
   "phase": 0,
   "boards": {
-    "<PROJECT_KEY>": { "url": "<board url>", "slots": 2, "component": "<what the board covers>", "repo_path": "<absolute path>", "version_file": "VERSION" }
+    "<PROJECT_KEY>": {
+      "url": "<board url>",
+      "slots": 2,
+      "component": "<what the board covers>",
+      "repo_path": "<absolute path>",
+      "version_file": "VERSION"
+    }
   },
   "borrow_idle_slots": true,
   "statuses": { "in_progress": "<name of the In Progress column>", "in_review": "<name of the In Review column>" },
-  "transitions": { "in_progress": "<transition id, read from the tracker>", "in_review": "<transition id, read from the tracker>" },
+  "transitions": {
+    "in_progress": "<transition id, read from the tracker>",
+    "in_review": "<transition id, read from the tracker>"
+  },
   "labels": {
     "ready": "agent-ready",
     "urgent": "urgent-hotfix",
@@ -25,7 +34,12 @@
   "answer_check_minutes": 5,
   "flag_field": "<custom field id of the tracker's Flagged field, or null>",
   "embedded_comments_are_newest": false,
-  "office_hours": { "timezone": "<IANA time zone>", "days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "start": "09:00", "end": "17:00" },
+  "office_hours": {
+    "timezone": "<IANA time zone>",
+    "days": ["Mon", "Tue", "Wed", "Thu", "Fri"],
+    "start": "09:00",
+    "end": "17:00"
+  },
   "reminders": { "tracker_after_hours": 24, "chat_after_hours": 48, "stale_in_progress_alert_hours": 24 },
   "max_failed_tries": 2,
   "commands": {

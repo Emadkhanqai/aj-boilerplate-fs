@@ -14,7 +14,7 @@ d = json.load(open(sys.argv[1])); tool, args = sys.argv[2], json.loads(sys.argv[
 open(sys.argv[1] + ".log", "a").write(json.dumps(args) + "\\n")
 if tool == "SEARCH":
     page = d["pages"][int(args.get("next_page_token", 0))]
-    if page == "fail": print(json.dumps({"successful": False, "error": "no permission"}))
+    if page == "fail": print(json.dumps({"successful": False, "error": "no permission", "data": {"issues": [], "isLast": True}}))
     else: print(json.dumps({"successful": True, "data": page}))
 else:
     print(json.dumps({"successful": True, "data": d["issues"][args["issue_id_or_key"]]}))
