@@ -44,6 +44,9 @@
 #   * ONE .env.example, at the root, with `# @derive keep=...` blocks (see env_example_for).
 #   * Markdown links are re-pointed per repository by scripts/derive-links.py: where the target
 #     lands in the derived repository, else on GitHub in aj-boilerplate-fs (the other stack).
+#   * The stack-neutral harness ships to both: the working standards (done-and-evidence, asking-questions,
+#     business-rules, releases, documentation, orchestration), the verifier agent, .claude/skills/,
+#     .claude/tests/, and scripts/promotion-gap.py with its example config, which the tests need.
 #   * scripts/derive.sh and scripts/derive-links.py do not ship: they only run in the full-stack tree.
 #   * The other stack's agents, standards, templates and commands under .claude/, and for fe the
 #     backend deploy workflows and infra/, are dropped (BE_DROP / FE_DROP). They are guidance and
@@ -547,7 +550,8 @@ check_contamination() {
 
   # The shared harness must survive derivation intact. If it did not, the three
   # repositories have already diverged and the whole exercise is pointless.
-  for shared in .claude/hooks/secret-scan.sh .claude/settings.json .editorconfig .gitattributes .gitignore; do
+  for shared in .claude/hooks/secret-scan.sh .claude/settings.json .claude/agents/verifier.md \
+    .claude/skills/jira-agent/SKILL.md .claude/tests/test_promotion_gap.py scripts/promotion-gap.py .editorconfig .gitattributes .gitignore; do
     if [ ! -e "$dest/$shared" ]; then
       printf '  MISSING SHARED FILE: %s\n' "$shared" >&2
       problems=$((problems + 1))
