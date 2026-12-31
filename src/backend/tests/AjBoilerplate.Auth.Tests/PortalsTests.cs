@@ -374,7 +374,7 @@ public sealed class NoAccessPageTests
     [Fact]
     public async Task The_callbacks_no_role_page_names_the_app_offers_one_sign_out_button_and_keeps_the_origin_header_alive()
     {
-        await using var host = await EndpointHost.StartAsync(o => o.Portal.DisplayName = "Budget Planner");
+        await using var host = await EndpointHost.StartAsync(o => o.Portal.DisplayName = "Order Planner");
         host.Keycloak.Next = ExchangeResult.Denied;
 
         using var login = await host.SendAsync(HttpMethod.Get, "/auth/login");
@@ -386,7 +386,7 @@ public sealed class NoAccessPageTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Null(response.Headers.Location);
-        Assert.Contains("<h1>You have no access to Budget Planner</h1>", html, StringComparison.Ordinal);
+        Assert.Contains("<h1>You have no access to Order Planner</h1>", html, StringComparison.Ordinal);
         Assert.Contains("<form method=\"post\" action=\"/auth/logout?next=sign-in\">", html, StringComparison.Ordinal);
 
         // Load-bearing: under the gateway's no-referrer a browser sends Origin: null on the form POST and the logout's same-origin check refuses it.

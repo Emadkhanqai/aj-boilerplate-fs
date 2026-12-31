@@ -175,7 +175,7 @@ Go deeper: [docs/auth/](docs/auth/README.md) · [setup](docs/auth/setup.md) ·
 - **Two clouds, one switch**: `CLOUD_PROVIDER=gcp|azure` selects the secrets provider and which
   `infra/` tree deploys (Terraform for GCP, Bicep for Azure).
 - **A real quality gate**: warnings as errors, format check, ESLint, unit, integration and
-  architecture tests, Playwright, SonarQube, Gitleaks, CodeQL, dependency and image scanning.
+  architecture tests, Playwright, Gitleaks, CodeQL, dependency and image scanning; SonarQube optional.
 - **The agentic harness**: hooks and the `/spec`, `/task`, `/implement`, `/qa`, `/review`,
   `/pre-push`, `/quality-gate`, `/new-migration` and `/sync` commands, all committed.
 - **A written process**: [workflow](docs/workflow.md), [Definition of Done](docs/definition-of-done.md),
@@ -320,7 +320,7 @@ flowchart LR
   S5 -- "spec was wrong" --> S1
 
   HOOKS["hooks · every edit and every shell command<br/>protect-files · block-dangerous · secret-scan<br/>auto-format · run-affected-tests · sonar-pre-push"]
-  GATES["CI · every push and pull request<br/>build with warnings as errors · format · lint<br/>unit · integration · architecture · E2E<br/>SonarQube · Gitleaks · CodeQL · dependency audit"]
+  GATES["CI · every push and pull request<br/>build with warnings as errors · format · lint<br/>unit · integration · architecture · E2E<br/>Gitleaks · CodeQL · dependency audit"]
 
   HOOKS -.-> S3
   HOOKS -.-> S4

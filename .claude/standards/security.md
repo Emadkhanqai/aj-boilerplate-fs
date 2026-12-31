@@ -69,8 +69,8 @@ is here.
 
 ## Quality gate
 
-Security hotspots and vulnerabilities reported by SonarQube at Blocker/Critical/Major severity
-**block the push** (see [`sonarqube.md`](sonarqube.md)).
+Where the project uses SonarQube, vulnerabilities at Blocker/Critical/Major severity block, and every
+security hotspot has a recorded decision (see [`sonarqube.md`](sonarqube.md)).
 
 ## Related
 

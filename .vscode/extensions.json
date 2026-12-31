@@ -46,7 +46,7 @@
     // --- Quality gate --------------------------------------------------------
     // SonarQube for IDE (formerly SonarLint). In connected mode it applies the SAME rules and
     // the same quality profile as the server-side gate, so a Blocker shows up while you are
-    // typing rather than when `.claude/hooks/sonar-pre-push.sh` blocks your push. Connect it
+    // typing rather than when the optional `.claude/hooks/sonar-pre-push.sh` gate blocks your push. Connect it
     // to the server named in `sonar-project.properties`.
     "SonarSource.sonarlint-vscode",
 

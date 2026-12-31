@@ -14,10 +14,11 @@ What changed and why. Link the spec in `docs/specs/` and any ADR in `docs/adr/`.
 
 - [ ] `dotnet build --no-incremental` clean (warnings are errors)
 - [ ] `dotnet format --verify-no-changes` clean
-- [ ] `dotnet test` green (unit + integration + architecture)
-- [ ] `npx nx run-many -t lint typecheck test build` clean
+- [ ] Unit, architecture and affected integration tests green locally
+- [ ] `npx nx run-many -t lint test build && npm run typecheck` clean
 - [ ] Playwright journeys green; axe-core clean on new or changed screens
-- [ ] SonarQube — **0** Blocker / Critical / Major, coverage on new code ≥80%
+- [ ] The full suite is green in CI on this exact commit (`eng/verify.sh <sha>`): <run link>
+- [ ] SonarQube — only if this project uses it: **0** Blocker / Critical / Major
 - [ ] Gitleaks clean
 - [ ] Schema change shipped as a reviewed migration (if applicable)
 
@@ -42,8 +43,14 @@ What changed and why. Link the spec in `docs/specs/` and any ADR in `docs/adr/`.
 - [ ] Restricted fields removed by DTO projection, with a test proving absence from the payload
 - [ ] No secrets, real hostnames, project ids, or credentials
 
+## Acceptance criteria
+
+| Criterion | Evidence (test name, screenshot or response) |
+|---|---|
+| AC-1 | |
+
 ## Notes / risks
 
 <remaining risks, follow-ups, anything a reviewer should look at hardest>
 
-> Push requires explicit approval, every time. The SonarQube gate must pass first.
+> Push requires explicit approval, every time. Say here what was **not** checked.

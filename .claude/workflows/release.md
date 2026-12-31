@@ -3,24 +3,27 @@
 > **Model routing (do first):** see [`../model-routing.md`](../model-routing.md). Release
 > *mechanics* → workhorse tier; the go/no-go *risk call* → frontier tier.
 
-Shipping a change to an environment. Nothing here bypasses the approval or SonarQube rules.
+Shipping a change to an environment. Nothing here bypasses the approval rules. The policy
+behind it — version numbers, one build through every environment, fixes to a release already in staging —
+is [`../standards/releases.md`](../standards/releases.md).
 
 ## 0. Preconditions
 
 - The feature, API, and database workflows are complete; the branch is up to date.
 - Every non-negotiable rule is satisfied: migration-based schema, explicit push approval, a
-  green SonarQube gate, no secrets.
+  green CI run on the exact commit, no secrets.
+- `VERSION` was raised by the first commit of this release, and the release notes list its changes.
 
 ## 1. Full verification
 
-Run [`pre-push-quality-gate.md`](pre-push-quality-gate.md) end to end. If SonarQube reports any
-**Blocker / Critical / Major**: stop → fix → rerun the scanner → repeat until clean. Minor and
-Info may be triaged.
+Run [`pre-push-quality-gate.md`](pre-push-quality-gate.md) end to end: the local gate, then the full
+suite in CI on the exact commit. Compare what each environment runs now, over every repository of the
+product, with `scripts/promotion-gap.py`; keep its output as the checklist for step 5.
 
 ## 2. Summarise & request approval
 
-Provide the change summary, the changed files, build and test results, the SonarQube result,
-the remaining risks, and a suggested commit message. **Then wait for explicit user approval.**
+Provide the version and build number, the change summary, the changed files, build and test results,
+the CI run, the remaining risks, and a suggested commit message. **Then wait for explicit user approval.**
 No push, force-push, merge, rebase, tag, or release without it
 ([`../standards/git-approval-policy.md`](../standards/git-approval-policy.md)).
 
@@ -52,13 +55,19 @@ The target depends on `CLOUD_PROVIDER` — see [`../standards/cloud.md`](../stan
 - `infra/` is applied by the **pipeline against a reviewed plan**, never from an agent session.
   The [`block-dangerous`](../hooks/block-dangerous.sh) hook refuses production cloud operations
   and `terraform apply` for exactly this reason.
-- Promote dev → staging → production. Never deploy straight to production.
+- Promote dev → staging → production, the **same image** each time. Never rebuild for production and
+  never deploy straight to it.
+- A change to live data needs the checks in
+  [`../standards/business-rules.md`](../standards/business-rules.md) first.
 
 ## 5. Verify after deploy
 
 - `/health/live` and `/health/ready` both green, including the database and cache checks.
 - The versioned API and its OpenAPI document respond; deprecated versions still respond within
   their sunset window.
+- Read back from the running service, not from the deploy log: the image, the version and the settings
+  whose failure would be silent. Quote the values.
+- Run `scripts/promotion-gap.py` again. A line it still lists is either promoted or explained.
 - Watch error rate and latency in the provider's telemetry backend before declaring success.
 
 ## 6. Post-release

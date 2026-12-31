@@ -149,7 +149,7 @@ public sealed class LogoutAndLoginEndpointTests
     {
         await using var host = await EndpointHost.StartAsync();
 
-        using var response = await host.SendAsync(HttpMethod.Get, "/auth/login?rd=/budgets");
+        using var response = await host.SendAsync(HttpMethod.Get, "/auth/login?rd=/orders");
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("https://login.example/authorize", response.Headers.Location?.AbsoluteUri, StringComparison.Ordinal);
@@ -227,7 +227,7 @@ public sealed class CallbackAndValidateEndpointTests
         await using var host = await EndpointHost.StartAsync();
         host.Keycloak.Next = new ExchangeResult(ExchangeOutcome.Success, Jwt.Create(EndpointHost.Subject, DateTimeOffset.UtcNow.AddMinutes(5), TestConfig.ClientId, "requester"));
 
-        using var login = await host.SendAsync(HttpMethod.Get, "/auth/login?rd=/budgets/1");
+        using var login = await host.SendAsync(HttpMethod.Get, "/auth/login?rd=/orders/1");
         var binding = login.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=')[1];
 
         using var request = new HttpRequestMessage(HttpMethod.Get, $"/auth/callback?code=c&state={host.Logins.States.Keys.Single()}");
@@ -235,7 +235,7 @@ public sealed class CallbackAndValidateEndpointTests
         using var response = await host.Http.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/budgets/1", response.Headers.Location?.OriginalString);
+        Assert.Equal("/orders/1", response.Headers.Location?.OriginalString);
         Assert.Contains(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("__Host-app_sid=", StringComparison.Ordinal) && c.Contains("httponly", StringComparison.OrdinalIgnoreCase));
         Assert.Single(host.Sessions.Sessions);
     }

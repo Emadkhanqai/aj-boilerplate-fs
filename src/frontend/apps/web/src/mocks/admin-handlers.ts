@@ -98,11 +98,11 @@ export const adminHandlers = [
     await delay(LATENCY_MS);
     return HttpResponse.json(
       ok({
-        portalKeys: ['usp', 'cad', 'ebudgeting'],
+        portalKeys: ['usp', 'catalogue', 'orders'],
         portals: [
           { key: 'usp', name: 'Unified portal', url: '/' },
-          { key: 'cad', name: 'CAD', url: '/cad/' },
-          { key: 'ebudgeting', name: 'E-Budgeting', url: '/ebudgeting/' },
+          { key: 'catalogue', name: 'Catalogue', url: '/catalogue/' },
+          { key: 'orders', name: 'Orders', url: '/orders/' },
         ],
       }),
     );

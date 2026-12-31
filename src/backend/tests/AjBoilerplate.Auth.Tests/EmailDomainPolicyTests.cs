@@ -26,7 +26,7 @@ public sealed class EmailDomainPolicyTests
     private static readonly string[] Allowed = ["example.com"];
 
     [Theory]
-    [InlineData("r4@maroon.vip")]                    // the ticket's address
+    [InlineData("r4@stranger.example")]                    // an unrelated domain
     [InlineData("someone@evil-example.com")]       // a look-alike prefix
     [InlineData("someone@example.com.evil.com")]   // the allowed name as a subdomain of another
     [InlineData("someone@sub.example.com")]        // a subdomain that is not itself listed
@@ -61,8 +61,8 @@ public sealed class EmailDomainPolicyTests
         Assert.Equal(EmailDomainVerdict.InvalidFormat, EmailDomainPolicy.Check("not-an-address", Allowed));
         Assert.Equal(EmailDomainVerdict.DomainNotAllowed, EmailDomainPolicy.Check("x@other.org", Allowed));
         // A second listed domain (dev lists two) is honoured, and still exact.
-        Assert.Equal(EmailDomainVerdict.Allowed, EmailDomainPolicy.Check("x@yopmail.net", ["example.com", "yopmail.net"]));
-        Assert.Equal(EmailDomainVerdict.DomainNotAllowed, EmailDomainPolicy.Check("x@mail.yopmail.net", ["example.com", "yopmail.net"]));
+        Assert.Equal(EmailDomainVerdict.Allowed, EmailDomainPolicy.Check("x@mailbox.example", ["example.com", "mailbox.example"]));
+        Assert.Equal(EmailDomainVerdict.DomainNotAllowed, EmailDomainPolicy.Check("x@mail.mailbox.example", ["example.com", "mailbox.example"]));
     }
 }
 
@@ -87,7 +87,7 @@ public sealed class UserCreationDomainServiceTests
     private static NewUser Person(string email) => new(email, "T", "T", "/my-app/editors");
 
     [Theory]
-    [InlineData("r4@maroon.vip")]
+    [InlineData("r4@stranger.example")]
     [InlineData("someone@example.com.evil.com")]
     [InlineData("someone@alj\u0430zeera.net")]
     [InlineData("a@b@example.com")]
@@ -124,15 +124,15 @@ public sealed class UserCreationDomainServiceTests
     [Fact]
     public async Task The_log_carries_the_verdict_and_the_surface_and_never_the_address()
     {
-        await Service("example.com").CreateUserAsync(Person("secret.person@maroon.vip"), CancellationToken.None);
+        await Service("example.com").CreateUserAsync(Person("secret.person@stranger.example"), CancellationToken.None);
 
         var entry = Assert.Single(_logger.Entries);
         Assert.Equal(LogLevel.Warning, entry.Level);
         Assert.Equal("DomainNotAllowed", entry.Fields["Verdict"]);
         Assert.Equal("POST /internal/admin/users", entry.Fields["Surface"]);
         Assert.DoesNotContain("secret.person", entry.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("maroon", entry.Message, StringComparison.Ordinal);
-        Assert.All(entry.Fields.Values, v => Assert.DoesNotContain("maroon", v?.ToString() ?? string.Empty, StringComparison.Ordinal));
+        Assert.DoesNotContain("stranger", entry.Message, StringComparison.Ordinal);
+        Assert.All(entry.Fields.Values, v => Assert.DoesNotContain("stranger", v?.ToString() ?? string.Empty, StringComparison.Ordinal));
     }
 }
 
@@ -216,12 +216,12 @@ public sealed class UserCreationDomainEndpointTests : IAsyncLifetime, IDisposabl
     [Fact]
     public async Task An_external_domain_is_a_422_with_a_neutral_body_and_the_directory_is_not_called()
     {
-        using var response = await PostAsync("r4@maroon.vip");
+        using var response = await PostAsync("r4@stranger.example");
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         Assert.Contains("EMAIL_DOMAIN_NOT_ALLOWED", body, StringComparison.Ordinal);
-        Assert.DoesNotContain("maroon", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("stranger", body, StringComparison.Ordinal);
         Assert.DoesNotContain("example", body, StringComparison.Ordinal);
         Assert.Equal(0, _directory.CreateCalls);
     }

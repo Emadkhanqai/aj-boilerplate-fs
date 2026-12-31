@@ -40,8 +40,8 @@ change.
 
 ## Finish
 
-- `dotnet build && dotnet test`; `npx nx run-many -t lint typecheck test build` where the
-  frontend changed.
+- `dotnet build`, the unit and architecture tests and the affected integration tests;
+  `npx nx run-many -t lint test build && npm run typecheck` where the frontend changed.
 - If the API surface changed: update OpenAPI and run [`/sync`](sync.md).
 - Run [`/qa`](qa.md), then [`/review`](review.md).
 - **Do not push.** Summarise what you did, what you verified (with the actual command output),

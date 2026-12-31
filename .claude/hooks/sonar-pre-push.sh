@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # sonar-pre-push.sh — PreToolUse(Bash), acts only on `git push`
 #
-# Enforces the SonarQube quality gate before anything leaves the machine.
-# Exit 2 (block) while ANY Blocker/Critical/Major issue is open, printing the
-# offending issues so the agent can fix them and retry.
+# OPTIONAL, AND OFF BY DEFAULT. Set SONAR_GATE=1 to switch it on. While it is off
+# the hook lets the push through and says that the code was not analysed.
 #
-# FAILS CLOSED. If SonarQube is unreachable or unconfigured, the gate has NOT
-# passed and the push is blocked, with an explanation of how to configure it.
+# When it is on it enforces the SonarQube quality gate before anything leaves the
+# machine: exit 2 (block) while ANY Blocker/Critical/Major issue is open, printing
+# the offending issues so the agent can fix them and retry.
+#
+# WHEN ON, IT FAILS CLOSED. If SonarQube is unreachable or unconfigured, the gate
+# has NOT passed and the push is blocked, with how to configure it.
 #
 # TARGETS SONARQUBE COMMUNITY BUILD (the free, self-hosted edition). Community
 # analyses exactly ONE branch — the project's main/default branch — so this hook
@@ -14,7 +17,11 @@
 # Branch analysis and pull-request analysis/decoration start at Developer
 # Edition; this boilerplate deliberately does not depend on either.
 #
-# Configuration (environment, never committed):
+# Configuration. A hook reads the environment Claude Code was started with, or `env`
+# in .claude/settings.local.json. A variable written in front of the command
+# (`SONAR_GATE=1 git push`) never reaches the hook.
+#   SONAR_GATE=1       switches the gate on. Unset, empty, 0, false, no and off mean
+#                      off; anything else means on, so a typo does not disable it.
 #   SONAR_HOST_URL     e.g. http://localhost:9000
 #   SONAR_TOKEN        analysis/user token — a secret
 #   SONAR_PROJECT_KEY  falls back to sonar-project.properties
@@ -27,7 +34,7 @@
 #                      closed. Leave it unset unless you are on a paid edition.
 #
 # ESCAPE HATCH:
-#   SONAR_GATE_SKIP=1  bypasses this gate.
+#   SONAR_GATE_SKIP=1  bypasses the gate where it is on.
 #   It exists for first-run bootstrap, before a SonarQube project exists.
 #   USING IT IS A TECH-LEAD DECISION, NOT A DEVELOPER CONVENIENCE. Code pushed
 #   under the skip has not been analysed and must be scanned before merge.
@@ -78,14 +85,23 @@ printf '%s' "$CMD" | grep -Eq '(^|[;&|(]|\s)git\s+([^;&|]*\s)?push(\s|$)' || exi
 # `--dry-run` publishes nothing.
 printf '%s' "$CMD" | grep -Eq '\-\-dry-run' && exit 0
 
+# --- Opt-in -----------------------------------------------------------------
+case "$(printf '%s' "${SONAR_GATE:-}" | tr '[:upper:]' '[:lower:]')" in
+  ''|0|false|no|off)
+    printf '[sonar-pre-push] off (SONAR_GATE is not set): this push was NOT analysed by SonarQube.\n' >&2
+    exit 0
+    ;;
+esac
+
 block() {
   printf 'BLOCKED by .claude/hooks/sonar-pre-push.sh\n\n%s\n' "$1" >&2
   cat >&2 <<'EOF'
 
-The SonarQube gate must pass before any push. See .claude/standards/sonarqube.md.
+This project switched the SonarQube gate on (SONAR_GATE), so it must pass before a push.
+See .claude/standards/sonarqube.md.
 
-Bootstrap escape hatch (tech-lead decision only):
-    SONAR_GATE_SKIP=1 git push ...
+Bootstrap escape hatch (tech-lead decision only): start Claude Code with
+SONAR_GATE_SKIP=1 in its environment. Written in front of the command it has no effect here.
 Code pushed under the skip has NOT been analysed and must be scanned before merge.
 EOF
   exit 2
@@ -234,7 +250,10 @@ ISSUES="$(api "/api/issues/search?componentKeys=${KEY}${BRANCH_Q}&severities=BLO
   ${ISSUES}"
 
 TOTAL="$(printf '%s' "$ISSUES" | sed -n 's/.*"total"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p' | head -n 1)"
-[ -z "$TOTAL" ] && TOTAL=0
+# A reply without a count is not a count of zero.
+[ -z "$TOTAL" ] && block "SonarQube returned no issue count for project '${KEY}'. The gate has NOT passed.
+
+  $(printf '%s' "$ISSUES" | head -c 400)"
 
 if [ "$TOTAL" -gt 0 ] 2>/dev/null; then
   {

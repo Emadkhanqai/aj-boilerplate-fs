@@ -20,7 +20,7 @@ public sealed class LoginHintTests : IDisposable
     private string AuthorizeUrl(SignInPrompt prompt, string? hint)
     {
         var options = TestConfig.Options();
-        options.Entra.Authority = "https://idp.example/tenant/B2C_1A_GENERIC-SIGNIN";
+        options.Entra.Authority = "https://idp.example/tenant/B2C_1A_SAMPLE-SIGNIN";
         options.Entra.ClientId = "client-abc";
         options.Entra.ClientSecret = "not-used-on-this-path";
         var client = new EntraClient(_http, TestConfig.Wrap(options), NullLogger<EntraClient>.Instance);

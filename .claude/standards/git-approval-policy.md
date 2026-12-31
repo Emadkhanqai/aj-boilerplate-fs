@@ -15,6 +15,9 @@ visibility.
 - Approval is **not durable.** Approval to push once is not approval to push again. Ask again
   for the next push.
 - Approval for one branch or remote does not transfer to another.
+- **`eng/verify.sh <sha>` pushes too**: it publishes the commit to a temporary `verify/<sha>` branch
+  so CI can run on it. It needs approval like any push. One question may ask for both ("run CI on
+  `<sha>`, then open the pull request from `<branch>`") as long as it names both.
 - **"Commit" is ordinary local work; "push" is the gated action.**
 
 ## What agents MAY do without asking
@@ -25,7 +28,7 @@ visibility.
 
 ## What agents MUST NOT do without explicit, current approval
 
-- `git push` in any form — including `--force`, `--force-with-lease`, `--tags`,
+- `eng/verify.sh`, and `git push` in any form — including `--force`, `--force-with-lease`, `--tags`,
   `--set-upstream`
 - Open or update a pull request that triggers remote CI
 - Any command that publishes local state to a remote
@@ -40,13 +43,41 @@ deliberately outside an agent session.
 A push may be proposed only after **all** of the following are true:
 
 1. The working tree is committed and clean — no stray changes.
-2. Tests pass — see [`testing.md`](testing.md).
-3. The **SonarQube scanner has run** on the current state — see [`sonarqube.md`](sonarqube.md).
-4. **Zero open Blocker, Critical, or Major** SonarQube issues.
-5. A short summary of what will be pushed has been presented to the user.
+2. The **fast checks** pass locally: build with warnings as errors, format, lint, type-check, unit and
+   architecture tests, dependency audit, secret scan.
+3. The **affected** integration and end-to-end tests pass locally, and each gate you quote has shown it
+   can fail — see [`testing.md`](testing.md#trusting-a-result).
+4. **Only if SonarQube is switched on** for this project or was asked for: zero open Blocker, Critical
+   or Major — see [`sonarqube.md`](sonarqube.md). It is off by default.
+5. A short summary of what will be pushed, and what was not checked, has been presented to the user.
+
+You do **not** run the full integration and end-to-end suites locally first. CI does that.
 
 Only then may the agent ask: *"Ready to push `<branch>` to `<remote>`. Approve?"* — and wait
 for an explicit yes.
+
+## From commit to `main`
+
+```
+fast checks + affected tests   (local)
+        │
+        ▼
+explicit approval ──► eng/verify.sh <sha>   full suite in CI, on that exact commit
+        │
+        ▼
+pull request ──► CI green ──► /review + a human ──► merge
+```
+
+- **The full suite is green in CI for the exact commit before it lands.** A commit already verified is
+  not run twice. If the branch gets a new commit, that commit is verified again.
+- `eng/verify.sh` exits 0 only when every run for that commit succeeded. Look at every attempt.
+- **A red test blocks landing** until its cause is known. A re-run that passes is not a cause.
+- **Pull requests and human review stay mandatory.** A green CI run replaces neither.
+- A ticket with an open business question does not land
+  ([`asking-questions.md`](asking-questions.md#4-an-open-question-keeps-the-work-off-the-shared-environments)).
+
+*Why:* running the full suite on every laptop is slow and fails for local reasons, and it proves
+nothing about the commit that lands. One clean run in CI on that commit does.
 
 ## Branch discipline
 
@@ -59,4 +90,4 @@ for an explicit yes.
 
 ## Related
 
-[`sonarqube.md`](sonarqube.md) · [`../commands/pre-push.md`](../commands/pre-push.md) · [`../workflows/pre-push-quality-gate.md`](../workflows/pre-push-quality-gate.md) · [`../workflows/release.md`](../workflows/release.md) · [`../hooks/block-dangerous.sh`](../hooks/block-dangerous.sh)
+[`testing.md`](testing.md) · [`releases.md`](releases.md) · [`sonarqube.md`](sonarqube.md) · [`../commands/pre-push.md`](../commands/pre-push.md) · [`../workflows/pre-push-quality-gate.md`](../workflows/pre-push-quality-gate.md) · [`../workflows/release.md`](../workflows/release.md) · [`../hooks/block-dangerous.sh`](../hooks/block-dangerous.sh)

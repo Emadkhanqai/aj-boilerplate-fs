@@ -26,7 +26,7 @@ change to the API surface — the wider procedure is
    `ApiResponse<T>` envelope **centrally**, surfacing `traceId` on errors.
 6. Prove it compiles:
    ```bash
-   npx nx run-many -t typecheck lint build
+   npx nx run-many -t lint build && npm run typecheck
    ```
 
 ## Rules

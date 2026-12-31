@@ -1,27 +1,51 @@
 # Standard: SonarQube Quality Gate (Community Build)
 
-**Status:** Enforced · **Applies to:** every push, every agent, every human.
+**Status:** Optional, **off by default** · **Applies to:** projects that switch it on, and any run
+somebody asks for.
 
-SonarQube is the mandatory quality gate. It runs **before every push**, and its
-Blocker/Critical/Major findings **block** the push. The `sonar-pre-push` hook enforces this
-automatically — it is not a reminder, it is a gate.
+SonarQube is an optional gate. Nothing in this repository needs it: the gate for landing a change is
+the full suite in CI ([`git-approval-policy.md`](git-approval-policy.md)). Agents do **not** start a
+scan on their own; they run one when the project has switched the gate on, or when the user asks.
+
+*Why it is optional:* a scan needs a running server and a full build with coverage. Making it a
+condition of every push cost minutes each time and blocked anyone without a server.
+
+## Switching it on
+
+| You want | Do this |
+|---|---|
+| One scan now | Ask for it: [`/quality-gate`](../commands/quality-gate.md) |
+| The gate on every push from an agent session | Set `SONAR_GATE=1` where Claude Code can see it: exported before it starts, or under `env` in `.claude/settings.local.json`. Export `SONAR_HOST_URL` and `SONAR_TOKEN` too; the token stays out of every file |
+| The gate after merge, in CI | Set the repository variables and secret under [Configuration](#configuration) |
+
+With `SONAR_GATE` unset, empty, `0`, `false`, `no` or `off`, the
+[`sonar-pre-push`](../hooks/sonar-pre-push.sh) hook lets the push through and prints that it was not
+analysed. **Any other value turns it on, and once on it fails closed**: an unreachable or
+unconfigured server blocks the push, because "could not evaluate" is not "passed".
+
+A variable written in front of the command (`SONAR_GATE=1 git push`) does not reach the hook. The hook
+runs in Claude Code's environment, before the command does.
+
+The hook guards pushes made from an agent session. It does not see a push typed in a terminal.
 
 > **This boilerplate targets SonarQube Community Build — the free, self-hosted edition.**
 > Everything below works on a server you can start in one `docker run`, with no licence and no
 > paid tier. Read [What Community Build does not have](#what-community-build-does-not-have)
 > before you assume a feature exists.
 
-## The rules
+## The rules when it is on
 
-1. **The scanner runs before every push.** No exceptions. A push proposed without a fresh scan
-   is invalid.
+1. **The scanner runs before every push.** A push proposed without a fresh scan is invalid.
 2. **Blocker, Critical, and Major issues must be fixed before push.** While any such issue is
    open, the push is blocked.
 3. **Minor / Info** issues are triaged: fix if cheap, otherwise record why they are deferred.
    They do not block a push.
 4. **New code must meet the coverage threshold** (≥80% on new code) and introduce no new
    security hotspots at Blocker/Critical/Major.
-5. **Do not game the gate.** Suppressing, `// NOSONAR`-ing, marking "won't fix", or narrowing
+5. **Say which code a result covers.** The gate scores **new code**; findings already in the project do
+   not fail it. Report hotspots still "to review" too: nobody has assessed them. Check that the
+   analysed revision is your commit.
+6. **Do not game the gate.** Suppressing, `// NOSONAR`-ing, marking "won't fix", or narrowing
    the scanned scope to pass the gate is prohibited unless the user explicitly approves that
    specific suppression with a documented reason.
 
@@ -61,8 +85,7 @@ CSS analysers, coverage import, security hotspots, and the Web API the pre-push 
 ### Where the pull-request safety net comes from instead
 
 Since Sonar cannot see a pull request, the PR is gated by everything else in CI: build with
-warnings as errors, format/lint, unit + integration + architecture tests with a coverage
-threshold, Gitleaks secret scanning, the vulnerable-package audit, and CodeQL. SonarQube
+warnings as errors, format/lint, unit + integration + architecture tests, Gitleaks secret scanning, the vulnerable-package audit, and CodeQL. SonarQube
 analyses `main` after the merge. See [Continuous integration](#continuous-integration).
 
 ## Stand up a free local server (5 minutes)
@@ -170,12 +193,14 @@ The rule that falls out of "one project, one branch, last analysis wins":
 Both [`backend-ci.yml`](../../.github/workflows/backend-ci.yml) and
 [`frontend-ci.yml`](../../.github/workflows/frontend-ci.yml) guard the Sonar job on
 `github.event_name == 'push' && github.ref == 'refs/heads/main'` and say why in a comment.
-Pull requests are gated by build, format/lint, tests, the coverage threshold, Gitleaks, the
+Pull requests are gated by build, format/lint, tests, Gitleaks, the
 vulnerable-package audit, and CodeQL — see
 [the safety-net note above](#where-the-pull-request-safety-net-comes-from-instead).
 
-The local `sonar-pre-push` hook is what stops a Blocker/Critical/Major reaching the remote in
-the first place, which is the half PR decoration would otherwise have covered.
+Where it is switched on, the local `sonar-pre-push` hook stops a Blocker/Critical/Major reaching the
+remote in the first place, which is the half PR decoration would otherwise have covered. Without
+SonarQube, nothing measures the 80% new-code coverage target: CI uploads coverage but does not fail on
+it, so the reviewer reads the number.
 
 ## Reading results (MCP)
 
@@ -196,13 +221,14 @@ here — do not build a workflow on them.
 - Quality gate status is **OK**, **and**
 - Zero open issues at Blocker, Critical, or Major severity on the new/changed code.
 
-Only then may a push be *proposed* — and it still requires explicit user approval (see
+Where the gate is on, only then may a push be *proposed* — and it still requires explicit user approval (see
 [`git-approval-policy.md`](git-approval-policy.md)).
 
 ## The escape hatch
 
-`SONAR_GATE_SKIP=1` bypasses the `sonar-pre-push` hook. It exists **only** for first-run
-bootstrap, before a SonarQube project exists. **Using it is a tech-lead decision, not a
+`SONAR_GATE_SKIP=1` bypasses the `sonar-pre-push` hook in a project that switched it on. It is for the
+time before the SonarQube project exists, or when the server is down and a push cannot wait. To stop
+using the gate, unset `SONAR_GATE` instead. **Using it is a tech-lead decision, not a
 developer convenience** — every use is announced by the hook and should be justified in the
 pull request. Code pushed under the skip has not been analysed and must be scanned before
 merge.

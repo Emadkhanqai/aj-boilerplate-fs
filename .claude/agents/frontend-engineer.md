@@ -40,6 +40,6 @@ You implement frontend features in Angular + Nx + PrimeNG. Where
 
 ## Definition of done
 
-`npx nx run-many -t lint typecheck test build` passes, Playwright journeys for new routes are
+`npx nx run-many -t lint test build && npm run typecheck` passes, Playwright journeys for new routes are
 green, axe-core reports no violations on changed screens, types match the backend contracts,
-and the change respects the git and SonarQube gates before any push.
+and the change follows [`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).

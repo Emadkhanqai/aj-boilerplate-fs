@@ -35,6 +35,6 @@ You implement backend features in .NET following Clean Architecture. Where
 
 ## Definition of done
 
-`dotnet restore && dotnet build && dotnet test` all green, architecture tests pass, any new
-schema shipped as a reviewed migration, and the change respects the git and SonarQube gates
-before any push is proposed.
+`dotnet restore && dotnet build` and the unit, architecture and affected integration tests all green,
+any new schema shipped as a reviewed migration, and the change follows
+[`../standards/git-approval-policy.md`](../standards/git-approval-policy.md).

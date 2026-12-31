@@ -78,7 +78,7 @@ test.describe('Administration', { tag: ['@mocked'] }, () => {
     await page.goto('/');
     await dismissWhatsNew(page);
     await page.getByTestId('portal-switcher').click();
-    await expect(page.getByRole('menuitem')).toHaveText(['CAD', 'E-Budgeting', 'Unified portal']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Catalogue', 'Orders', 'Unified portal']);
   });
 
   test('a viewer does not see the admin entries and is refused the routes', async ({ page }) => {

@@ -33,7 +33,7 @@ flowchart TD
   S1["<b>1 · Spec</b><br/>developer writes · human approves"]
   S2["<b>2 · Plan</b><br/>developer with the agent"]
   S3["<b>3 · Execute</b><br/>developer prompts the agent · one task per session"]
-  S4["<b>4 · Verify</b><br/>developer runs the full local gate"]
+  S4["<b>4 · Verify</b><br/>fast checks and affected tests locally<br/>full suite in CI on the exact commit"]
   S5["<b>5 · Review</b><br/>AI review, then a human · both, in that order"]
 
   S1 --> G1{"Spec approved<br/>by a human?"}
@@ -48,7 +48,7 @@ flowchart TD
   G3 -- no --> S3
   G3 -- yes --> S4
 
-  S4 --> G4{"Local gate green?<br/>build · format · lint<br/>tests · Sonar · secrets"}
+  S4 --> G4{"Local gate green, push approved<br/>and the CI run on the commit green?"}
   G4 -- no --> S3
   G4 -- yes --> S5
 
@@ -59,7 +59,7 @@ flowchart TD
 
   CI{"CI green on the<br/>pull request?"}
   CI -- no --> S3
-  CI -- yes --> MERGE(["Merge → deploy to staging → smoke test"])
+  CI -- yes --> MERGE(["Merge → deploy to staging → prove each criterion there"])
 
   MERGE --> DOD{"All six conditions of the<br/>Definition of Done met?"}
   DOD -- no --> S3
@@ -75,7 +75,7 @@ follow-up ticket. A review finding that the *spec* was wrong sends you all the w
 | 1 · Spec | developer, approved by a human reviewer | `/spec` | `docs/specs/YYYY-MM-DD-<slug>.md`, status `Approved` |
 | 2 · Plan | developer, with the agent | `/task` | an ordered task list, each ≤ half a day |
 | 3 · Execute | developer, prompting the agent | `/implement` | working code with tests, committed |
-| 4 · Verify | developer | `/qa`, then `/pre-push` | a green local gate, with pasted evidence |
+| 4 · Verify | developer | `/qa`, then `/pre-push` | a green local gate, then a green full run in CI, with evidence |
 | 5 · Review | an AI reviewer **and** a human | `/review`, then a human | an approved, merged pull request |
 
 ---
@@ -83,21 +83,22 @@ follow-up ticket. A review finding that the *spec* was wrong sends you all the w
 ## The agentic harness
 
 `.claude/` ships committed, not gitignored, so every developer and every agent gets the same
-rules. It has four kinds of thing in it, and the difference between them is the whole point of the
+rules. It has two kinds of thing in it, and the difference between them is the whole point of the
 design:
 
 ```mermaid
 flowchart LR
   subgraph P["PROBABILISTIC — judgement, may vary run to run"]
-    STD["standards/ · 22 files<br/>what good looks like"]
+    STD["standards/ · 28 files<br/>what good looks like"]
     CMD["commands/ · 9 slash commands<br/>the procedure to follow"]
-    AGT["agents/ · 9 subagents<br/>who does which kind of work"]
+    AGT["agents/ · 10 subagents<br/>who does which kind of work"]
     WF["workflows/ · 7 procedures<br/>the long-form reasoning"]
     TPL["templates/ · 6 starting points"]
+    SKL["skills/ · 3 skills<br/>acceptance criteria · tracker agent"]
   end
 
   subgraph D["DETERMINISTIC — fires every time, identical every time"]
-    HOOK["hooks/ · 8 shell scripts<br/>exit 2 blocks the tool call"]
+    HOOK["hooks/ · 9 shell scripts<br/>exit 2 blocks the tool call"]
     PERM["settings.json permissions<br/>deny · ask · allow"]
     CI["GitHub Actions<br/>backend-ci · frontend-ci · deploy"]
     ARCH["architecture tests<br/>compiled-reference assertions"]
@@ -123,14 +124,15 @@ depend on an agent remembering it."*
 
 ### The hooks, and exactly when they fire
 
-Eight hooks are wired in `.claude/settings.json`. They degrade gracefully when a tool is missing
+Nine hooks are wired in `.claude/settings.json`. They degrade gracefully when a tool is missing
 and are safe to run by hand.
 
 | Hook | Event | Blocks? | What it does |
 |---|---|:--:|---|
 | `model-routing.sh` | UserPromptSubmit — **every prompt** | never | Injects the model-routing policy straight into context. `UserPromptSubmit` stdout is one of the few hook outputs the model actually reads, so this turns a linked markdown file from advisory into something said out loud on every turn. Dependency-free; always exits 0. |
-| `block-dangerous.sh` | PreToolUse `Bash` | **yes — exit 2** | Refuses `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fdx`, history rewriting, `DROP DATABASE` / `TRUNCATE` / `DROP TABLE`, production connection strings, production cloud operations, `terraform apply`/`destroy`, and credential-exfiltration shapes. **No bypass variable exists.** |
-| `sonar-pre-push.sh` | PreToolUse `Bash`, only when the command is a `git push` | **yes — exit 2** | Queries the SonarQube quality gate and the open Blocker/Critical/Major list. Blocks while any is open, printing them. **Fails closed**: unreachable or unconfigured means the gate has not passed. |
+| `block-dangerous.sh` | PreToolUse `Bash` | **yes — exit 2** | Refuses `rm -rf`, `git push --force`, `git reset --hard`, `git clean -fdx`, history rewriting, `DROP DATABASE` / `TRUNCATE` / `DROP TABLE`, production connection strings, production cloud operations, `terraform apply`/`destroy`, reading or removing a stored secret's value, and credential-exfiltration shapes. **No bypass variable exists.** |
+| `commit-msg.sh` | PreToolUse `Bash` on `git commit`, and as a git `commit-msg` hook | **yes — exit 2** | Enforces Conventional Commits, because the changelog and the version bump are derived from the history. |
+| `sonar-pre-push.sh` | PreToolUse `Bash`, only when the command is a `git push` | only with `SONAR_GATE=1` | **Optional, off by default**; when off it says the code was not analysed. When on: queries the SonarQube quality gate and the open Blocker/Critical/Major list. Blocks while any is open, printing them. **Fails closed**: unreachable or unconfigured means the gate has not passed. |
 | `protect-files.sh` | PreToolUse `Edit`\|`Write`\|`MultiEdit`\|`NotebookEdit` | **yes — exit 2** | Refuses edits to `.env*` (templates excepted), `appsettings.Production.json`, **already-existing** EF Core migrations and the model snapshot, `infra/*/prod/**`, `.claude/settings.json`, and key material. **No bypass variable exists.** |
 | `auto-format.sh` | PostToolUse `Edit`\|`Write`\|… | no | Formats **only** the file just edited. `.cs` → `dotnet format` scoped to the nearest `.csproj`; `.ts/.html/.scss/.css/.json/.md` → Prettier, plus `eslint --fix` for TypeScript. A missing tool is a skip, never an error. |
 | `secret-scan.sh` | PostToolUse `Edit`\|`Write`\|… (and usable as a git pre-commit hook) | **yes — exit 2** | Gitleaks on the changed file when installed, **plus** a built-in pattern set that always runs — PEM blocks, cloud keys, GitHub/Slack/Sonar tokens, JWTs, and connection strings carrying a password. Findings print redacted. |
@@ -187,20 +189,19 @@ impossible.
 same way:
 
 - **`deny`** — never, no prompt: `rm -rf`, any force push, `git reset --hard`, `terraform
-  apply`/`destroy`, `kubectl delete`, reading `.env*` / `*.pem` / `~/.ssh/**` / cloud credential
+  apply`/`destroy`, `kubectl delete`, reading a secret's value or changing who may read it, reading `.env*` / `*.pem` / `~/.ssh/**` / cloud credential
   directories, editing `appsettings.Production.json`, `infra/*/prod/**`, or `.claude/settings.json`.
-- **`ask`** — always prompts a human: `git push`, `gh pr create`, `gh pr merge`, `gcloud`, `az`,
+- **`ask`** — always prompts a human: `git push`, `eng/verify.sh` (it pushes), `gh pr create`, `gh pr merge`, `gcloud`, `az`,
   `npm publish`, `dotnet ef database update`.
 - **`allow`** — no prompt, because they are safe and constant: the `dotnet` build/test/format
   commands, `npm`/`npx nx`, read-only git, and ordinary file inspection.
 
-Note that `git push` appears in **`ask`** *and* is separately gated by `sonar-pre-push.sh`. Those
-are two independent controls: the hook decides whether the code has passed the gate, the permission
-prompt decides whether a human has agreed to publish it.
+The prompt on `git push` decides whether a human has agreed to publish. Whether the code is good is
+decided elsewhere: by the full CI run on the commit, and by the human review.
 
 ### Which agent does what
 
-Nine subagent definitions live in `.claude/agents/`. They are prose — descriptions of a role and
+Ten subagent definitions live in `.claude/agents/`. They are prose — descriptions of a role and
 the standards it must apply — so an agent is a way of *loading the right context*, not a sandbox.
 
 | Agent | Stage it serves | Role |
@@ -211,7 +212,8 @@ the standards it must apply — so an agent is a way of *loading the right conte
 | `test-engineer` | 3 | Unit, integration, architecture, component, E2E, accessibility tests |
 | `code-reviewer` | 5 | Reviews the diff against boundaries, standards, correctness, security |
 | `security-auditor` | 5 | OWASP baseline, SSO, scoped tokens, field-level confidentiality, secrets, audit log |
-| `quality-gate` | 4 | Runs build, test, lint, SonarQube and certifies readiness; never pushes |
+| `quality-gate` | 4 | Runs the fast checks and affected tests, certifies readiness for the CI run; never pushes |
+| `verifier` | 4–5 | Independent and read-only: checks each acceptance criterion, a planned data change, or a question before it is asked |
 
 ### Which command starts each stage
 
@@ -225,11 +227,11 @@ flowchart LR
   MIG --> QA["/qa"]
   SYNC --> QA
   IMPL --> QA
-  QA --> QG["/quality-gate"]
-  QG --> REV["/review"]
-  REV --> PP["/pre-push"]
+  QA --> PP["/pre-push"]
   PP --> ASK{{"explicit human<br/>push approval"}}
-  ASK --> PR(["Pull request → CI → human review"])
+  ASK --> VER["eng/verify.sh sha<br/>full suite in CI"]
+  VER --> REV["/review"]
+  REV --> PR(["Pull request → human review → merge"])
 ```
 
 **No command in this harness pushes.** `/qa`, `/quality-gate`, `/review`, and `/pre-push` all end
@@ -261,6 +263,10 @@ flowchart TD
   PR2 --> CQ2["CodeQL"]
 ```
 
+Before that, `eng/verify.sh <sha>` runs the full suite on one exact commit through
+`.github/workflows/verify.yml`. It exits 0 only when every run for that commit succeeded; no run at all
+is a failure.
+
 Both workflows are path-filtered, so a backend-only change does not run the frontend suite. Both
 run on `pull_request` and on `push` to `main` — **except the SonarQube job in each, which is
 guarded to `push` on `main` only.** That guard is a Community Edition consequence, explained
@@ -275,7 +281,8 @@ production unreviewed.
 
 ### A note on SonarQube: Community Edition
 
-The SonarQube used here is the **free Community Edition**. That has a specific, load-bearing
+SonarQube is **optional and off by default** ([standard](../.claude/standards/sonarqube.md)). The edition
+this repository is set up for is the **free Community Edition**. That has a specific, load-bearing
 consequence:
 
 > **Community Edition has no pull-request decoration and no branch analysis.** It analyses one
@@ -289,10 +296,9 @@ What that means in practice:
   project's single default branch — running it from a pull request would overwrite the dashboard
   with code that is not on `main`. Treat it as the post-merge check that the trunk is still
   healthy, not as something that can block your PR the way a decorated gate would.
-- **The local gate is where Sonar actually protects you.** `/qa`, `/quality-gate`, `/pre-push`,
-  and the `sonar-pre-push.sh` hook all run before anything leaves your machine. `sonar-pre-push.sh`
-  fails closed — an unreachable or unconfigured server counts as "not passed" — so the enforcement
-  is real even without PR decoration.
+- **Before a push, Sonar runs only where you switched it on.** With `SONAR_GATE=1` the
+  `sonar-pre-push.sh` hook blocks a push while the gate is failing, and fails closed: an unreachable or
+  unconfigured server counts as "not passed". Without it, `/quality-gate` is there on request.
 - **Do not promise decoration in a PR template or a runbook.** If you later move to an edition that
   supports branch analysis, add it deliberately; until then, the honest description is the one
   above.
@@ -658,26 +664,31 @@ committing is routine, publishing is not.
 ## Stage 4 — Verify
 
 **Owner:** the developer
-**Output:** a green local gate, with evidence
+**Output:** a green local gate and a green CI run on the exact commit, with evidence
 **Commands:** `/qa`, then `/pre-push`
 
-Run the full gate locally before asking anyone else to look at the work:
+Run the fast checks and the affected tests locally:
 
 - Build with warnings as errors — a warning is a failure.
 - `dotnet format --verify-no-changes`, ESLint, Prettier.
-- Unit, integration, and architecture tests.
-- The quality gate: zero new Blocker, Critical, or Major findings; ≥80% coverage on new code.
-- Playwright, if a user journey changed.
+- Unit and architecture tests, plus the integration classes the change affects.
+- The affected Playwright specs, if a user journey changed.
+- Dependency audit and secret scan.
+
+Then ask for approval and run the **full** suite in CI on that commit: `eng/verify.sh <sha>`. It pushes a
+temporary branch, so it is a push. The reason for the split: the full suite is slow and a laptop is not
+the runner that decides.
 
 Paste the evidence into the pull request. "It works" is not evidence; the command output is.
 
 If the gate is red, it is not "nearly done". It is not done.
 
-**Done when:** every gate is green locally and the output is in the pull request.
+**Done when:** the local gate and the CI run for this commit are green, and the output is in the pull
+request.
 
 ### Worked example — Stage 4
 
-You type `/qa`. It runs the backend, then the frontend, then the secret scan, then Sonar, and
+You type `/qa`. It runs the backend, then the frontend, then the secret scan, and
 prints each step's **real** result rather than a summary of what it expected. By hand, the same
 sequence is:
 
@@ -687,7 +698,7 @@ dotnet build  src/backend/AjBoilerplate.slnx -warnaserror
 dotnet format src/backend/AjBoilerplate.slnx --verify-no-changes
 dotnet test   src/backend/tests/AjBoilerplate.UnitTests
 dotnet test   src/backend/tests/AjBoilerplate.ArchitectureTests
-dotnet test   src/backend/tests/AjBoilerplate.IntegrationTests    # needs Docker
+dotnet test   src/backend/tests/AjBoilerplate.IntegrationTests --filter "FullyQualifiedName~ItemsApiTests"  # affected; needs Docker
 dotnet list   src/backend/AjBoilerplate.slnx package --vulnerable --include-transitive
 
 # --- frontend ------------------------------------------------------------
@@ -696,62 +707,33 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
-npx nx run web-e2e:e2e            # a journey changed, so this runs
+npx nx e2e web-e2e -- items.spec.ts   # the journey that changed
 npm audit --audit-level=high
 
 # --- secrets -------------------------------------------------------------
 gitleaks detect --no-banner --redact
 ```
 
-What you should see. The counts below are the suites **as this repository ships**, so you can run
-these commands on a clean clone right now and compare — your own totals will be these plus whatever
-tests your change added:
+What you should see is each tool's own summary line: `0 Warning(s)`, `0 Error(s)`, `Failed: 0` with a
+**total that is not zero** for every test project, and `no leaks found`. Read the totals. A filter that
+matches nothing also reports no failures.
+
+If an architecture test ever fails, the fix is to move the type that leaked across the boundary, not to
+relax the test — see
+[architecture.md](architecture.md#the-dependency-rule-and-the-tests-that-enforce-it).
+
+Then `/pre-push`. It re-checks the tree is committed, reads the gate's results, and confirms the
+documentation caught up with the code — the OpenAPI snapshot in `docs/api/`, any new ADR, and `CLAUDE.md`
+if a convention changed. It ends by asking:
 
 ```
-Build succeeded.
-    0 Warning(s)
-    0 Error(s)
-
-Passed!  - Failed: 0, Passed: 88, Skipped: 0, Total: 88   (UnitTests)
-Passed!  - Failed: 0, Passed:  9, Skipped: 0, Total:  9   (ArchitectureTests)
-Passed!  - Failed: 0, Passed: 29, Skipped: 0, Total: 29   (IntegrationTests)
-
-  6 passed                                                (Playwright: 2 journey + 4 accessibility)
-
-no leaks found                                            (Gitleaks)
+Local gate: green. Affected tests run: ItemsApiTests, items.spec.ts. SonarQube: not run (off).
+Not checked: the rest of the integration and E2E suites; CI runs them.
+May I run eng/verify.sh <sha> and push the branch?
 ```
 
-Those nine architecture tests are the six dependency rules plus the three controller conventions —
-see [architecture.md](architecture.md#the-dependency-rule-and-the-tests-that-enforce-it). If any of
-them ever fails, the fix is to move the type that leaked across the boundary, not to relax the
-test.
-
-Then `/pre-push`. It re-checks the tree is committed, re-runs the gate, reads the SonarQube result
-through the SonarQube MCP server (`get_project_quality_gate_status`, then
-`search_sonar_issues_in_projects` filtered to `BLOCKER,CRITICAL,MAJOR`, then
-`search_security_hotspots`), and confirms the documentation caught up with the code — the OpenAPI
-snapshot in `docs/api/`, any new ADR, and `CLAUDE.md` if a convention changed.
-
-```
-Quality gate: OK
-Open Blocker/Critical/Major: 0
-Coverage on new code: 91.4%
-Readiness: green — push requires your explicit approval.
-```
-
-Remember what that gate is and is not: with **Community Edition** there is no branch analysis, so
-this reads the project's main-branch analysis. The local run is where it protects you. If you now
-try to push before that gate is green, `sonar-pre-push.sh` blocks the `git push` outright:
-
-```
-BLOCKED by .claude/hooks/sonar-pre-push.sh
-
-3 open Blocker/Critical/Major issue(s) on project "your-project-key".
-Every one of them must be fixed before this push.
-```
-
-And if SonarQube is simply not running, it still blocks — the gate fails closed, because "could
-not evaluate" is not "passed".
+After your yes, the full suite runs in CI on that commit. If any attempt is red, find out why before
+going on, even when a later one is green.
 
 ---
 
@@ -809,9 +791,9 @@ You fix the two blockers, re-run `/qa`, and open the pull request. The body foll
 - **Changes** — backend layers touched and the migration added; frontend libraries and whether
   types were regenerated; docs and infra
 - **Quality gate** — a checkbox per command, with the pasted output: build clean with warnings as
-  errors, `dotnet format` clean, `dotnet test` green across all three suites, the frontend targets
-  clean, Playwright green and axe clean on changed screens, SonarQube at zero
-  Blocker/Critical/Major with ≥80% coverage on new code, Gitleaks clean, migration reviewed
+  errors, `dotnet format` clean, the unit, architecture and affected integration tests, the frontend targets
+  clean, Playwright green and axe clean on changed screens, the CI run on this commit green, Gitleaks
+  clean, migration reviewed
 - **Architecture & standards** — Clean Architecture and Nx boundaries respected; standalone +
   OnPush + signals + `inject()`; PrimeNG only; no hand-written HTTP client or duplicated DTO; no
   `any`, no `EnsureCreated`, no manual DDL
@@ -821,8 +803,8 @@ You fix the two blockers, re-run `/qa`, and open the pull request. The body foll
   by DTO projection, no secrets or real identifiers
 - **Notes / risks** — what a reviewer should look at hardest
 
-Then, and only then, you ask for push approval. `git push` prompts because it is on the **`ask`**
-list; `sonar-pre-push.sh` runs first and either lets it through or blocks it.
+Every push along the way, `eng/verify.sh` included, was approved by a person: both are on the **`ask`**
+list, so they prompt.
 
 **What the human reviewer owns**, and no tool can do for them:
 
@@ -877,9 +859,8 @@ you cannot explain a line in review, it does not merge.
 ### Never push without explicit human approval
 
 Committing is routine. Pushing is a decision a human makes, every time, on every branch and
-every remote. This is enforced twice: `git push` sits in the `ask` list in
-`.claude/settings.json`, and `sonar-pre-push.sh` independently blocks the push until the gate is
-green.
+every remote. It is enforced: `git push` and `eng/verify.sh` sit in the `ask` list in
+`.claude/settings.json`.
 
 ### Secrets never enter context
 
@@ -914,9 +895,9 @@ advisory, a hook is deterministic.
 | `/implement` | 3 | Implement one task, test-first, on a branch |
 | `/new-migration` | 3 | Create an EF Core migration, review it by hand, then apply and script it |
 | `/sync` | 3 | Regenerate API types from OpenAPI and check for duplicated DTOs and unversioned calls |
-| `/qa` | 4 | The full local gate |
-| `/quality-gate` | 4 | Static analysis only, enforcing zero Blocker/Critical/Major |
-| `/pre-push` | 4 | The gate plus a readiness report — never pushes |
+| `/qa` | 4 | The local gate: fast checks and affected tests |
+| `/quality-gate` | 4 | Optional, on request: SonarQube, zero Blocker/Critical/Major |
+| `/pre-push` | 4 | The local gate plus a readiness report — never pushes |
 | `/review` | 5 | AI review of the diff |
 
 Each has a longer-form procedure behind it in `.claude/workflows/` — read the workflow when you

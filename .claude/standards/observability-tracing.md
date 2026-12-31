@@ -37,6 +37,24 @@ user can quote to support, and that same id ties together the server-side teleme
 - Sampling is acceptable for high-volume success paths; **errors and security events are never
   sampled out.**
 
+## Logs that can answer a question
+
+- **Check the shape, not only that rows exist.** The log platform must receive a top-level severity
+  and message. A formatter that nests them files every line at the default level with an empty
+  summary, so a severity filter returns nothing and the service looks silent. Read one row of the
+  service in full before trusting a query that found nothing.
+- **A new signal is finished when someone has queried it on the deployed service**, not when the code
+  emits it.
+- **The surface is a parameter, never text in a shared template.** One helper serving two endpoints
+  with one endpoint's name in its message sends the reader to the wrong code.
+- **One reason per check.** "Claims mismatch" for five different checks destroys the answer at the
+  only point it existed. The user sees one message; the log names the check that failed.
+- **Keep the upstream status** beside the local outcome when several upstream answers fold into one.
+- **A diagnostic line carries** the surface, the upstream status, the specific reason, and a
+  correlation id that is also in the response.
+- **Never log a raw URL.** Query strings carry names, emails and one-time codes; path segments carry
+  ids. Log the route template.
+
 ## Health
 
 - `/health/live` — the process is running.

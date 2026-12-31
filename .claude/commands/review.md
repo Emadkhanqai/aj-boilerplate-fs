@@ -36,6 +36,8 @@ Review the working changes before proposing a push.
      forms, generated API types only, no `any`, all four data states handled, axe-core clean
      ([`../standards/angular.md`](../standards/angular.md),
      [`../standards/typescript.md`](../standards/typescript.md)).
+   - **Business rules** — every ruling the change implements is recorded, and a superseded one is
+     annotated where it stands ([`../standards/business-rules.md`](../standards/business-rules.md)).
    - **Tests** — every new behaviour, error path, and authorization rule covered
      ([`../standards/testing.md`](../standards/testing.md)).
 
@@ -43,5 +45,4 @@ Review the working changes before proposing a push.
 
 Prioritised findings, most severe first, each with `file:line` and marked **blocker** or
 **nit**. Do not approve a push while any correctness, security, or architecture blocker is
-open. The final Blocker/Critical/Major decision still defers to the SonarQube gate
-([`quality-gate.md`](quality-gate.md)).
+open. A clean review does not replace the full CI run on the commit, or the human review.

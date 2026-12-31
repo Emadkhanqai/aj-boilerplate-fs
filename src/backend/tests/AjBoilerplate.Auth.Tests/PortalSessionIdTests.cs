@@ -58,9 +58,9 @@ public sealed class PortalSessionIdTests
     [Fact]
     public void The_sign_in_time_is_utc_to_the_whole_second()
     {
-        var doha = new DateTimeOffset(2026, 10, 21, 12, 15, 42, TimeSpan.FromHours(3)).AddTicks(1234567);
+        var local = new DateTimeOffset(2026, 10, 21, 12, 15, 42, TimeSpan.FromHours(3)).AddTicks(1234567);
 
-        Assert.Equal("2026-10-21T09:15:42Z", PortalSessionId.FormatStartedAt(doha));
+        Assert.Equal("2026-10-21T09:15:42Z", PortalSessionId.FormatStartedAt(local));
     }
 
     [Fact]
