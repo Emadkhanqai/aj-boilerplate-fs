@@ -220,7 +220,7 @@ public sealed class AuthOptionsValidatorTests
     }
 
     [Fact]
-    public void Entra_defaults_are_the_ones_USP_staging_runs()
+    public void Entra_defaults_are_a_Graph_scope_no_own_client_id_scope_and_the_oidc_alias()
     {
         // Pins the shipped Entra ID defaults: a Graph scope so the access token is a Graph
         // token (Keycloak's oidc provider validates it through Graph userinfo), no own-client-id scope
