@@ -2,6 +2,15 @@ name: Deploy
 
 # Promotes infrastructure through dev → staging → prod, one environment at a time.
 #
+# ON GOOGLE CLOUD, ONE BUILD GOES ALL THE WAY. Dev builds the images; staging and prod receive the
+# same images by digest and never build. Two checks belong to that, and both make production harder to
+# reach, never easier (docs/ci-gate-and-releases.md):
+#   · `version`       refuses to build a commit under a VERSION that is already tagged on another commit
+#   · `release-gate`  lets the run go on to prod only when the tag v<VERSION> is on this commit and
+#                     staging ran exactly what dev built. No tag yet is the normal state after a merge:
+#                     prod is skipped, and re-running the gate job after pushing the tag continues
+# On Azure both jobs pass without checking anything, and the deployment is what it always was.
+#
 # Which infrastructure runs is decided by the CLOUD_PROVIDER repository variable —
 # the same switch the application reads at runtime (see ADR-0002):
 #
@@ -10,7 +19,8 @@ name: Deploy
 #
 # The approval gates are GitHub Environment protection rules, not steps in this file.
 # Add required reviewers to `staging` and `prod` under Settings → Environments; without
-# them this workflow will promote straight through to production unreviewed.
+# them a merge reaches staging unreviewed on both clouds, and production on Azure. On Google Cloud
+# production also needs the release tag described above.
 #
 # Cloud authentication is GitHub OIDC. There are no long-lived cloud credentials in this
 # workflow, and none may ever be added. See .github/workflows/deploy-environment.yml.
@@ -81,8 +91,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Before anything is migrated or built. A job of its own with a conditional STEP, not a conditional
+  # job: a skipped job would silently skip everything after it.
+  version:
+    name: Release version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Refuse new code under a released version
+        if: vars.CLOUD_PROVIDER == 'gcp' && (github.event_name != 'workflow_dispatch' || inputs.apply)
+        shell: bash
+        run: |
+          python3 eng/release-version.py --check
+          bash eng/release-version-guard.sh "$(cat VERSION)" "$GITHUB_SHA"
+
   dev:
     name: dev
+    needs: version
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: dev
@@ -102,6 +131,8 @@ jobs:
     with:
       environment: staging
       cloud_provider: ${{ vars.CLOUD_PROVIDER }}
+      source_registry: ${{ needs.dev.outputs.registry }}
+      source_images: ${{ needs.dev.outputs.images }}
       apply: ${{ github.event_name != 'workflow_dispatch' || inputs.apply }}
       run_migrations: ${{ github.event_name != 'workflow_dispatch' || inputs.run_migrations }}
     secrets: inherit
@@ -110,13 +141,49 @@ jobs:
       id-token: write
       actions: read
 
+  # The production release gate. It holds no cloud credential: it reads tags and compares what dev and
+  # staging reported. After pushing the release tag, re-run THIS job; `prod` follows it.
+  release-gate:
+    name: Release gate
+    needs: [dev, staging]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      approved: ${{ steps.gate.outputs.approved || steps.not-gated.outputs.approved }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is this version released, and is it what staging ran?
+        id: gate
+        if: vars.CLOUD_PROVIDER == 'gcp' && (github.event_name != 'workflow_dispatch' || inputs.apply)
+        shell: bash
+        env:
+          DEV_IMAGES: ${{ needs.dev.outputs.images }}
+          STAGING_IMAGES: ${{ needs.staging.outputs.images }}
+        run: |
+          printf '%s' "$DEV_IMAGES" > "$RUNNER_TEMP/dev.json"
+          printf '%s' "$STAGING_IMAGES" > "$RUNNER_TEMP/staging.json"
+          python3 infra/gcp/scripts/prod-release-gate.py --version "$(cat VERSION)" --commit "$GITHUB_SHA" \
+            --dev "$RUNNER_TEMP/dev.json" --staging "$RUNNER_TEMP/staging.json"
+
+      # Azure has no release gate, and a plan-only run changes nothing in prod.
+      - name: No release gate for this run
+        id: not-gated
+        if: vars.CLOUD_PROVIDER != 'gcp' || (github.event_name == 'workflow_dispatch' && !inputs.apply)
+        run: echo "approved=true" >> "$GITHUB_OUTPUT"
+
   prod:
     name: prod
-    needs: staging
+    needs: [staging, release-gate]
+    if: needs.release-gate.outputs.approved == 'true'
     uses: ./.github/workflows/deploy-environment.yml
     with:
       environment: prod
       cloud_provider: ${{ vars.CLOUD_PROVIDER }}
+      source_registry: ${{ needs.staging.outputs.registry }}
+      source_images: ${{ needs.staging.outputs.images }}
       apply: ${{ github.event_name != 'workflow_dispatch' || inputs.apply }}
       run_migrations: ${{ github.event_name != 'workflow_dispatch' || inputs.run_migrations }}
     secrets: inherit

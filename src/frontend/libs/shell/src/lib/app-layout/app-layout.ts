@@ -6,6 +6,7 @@ import { WhatsNewModalComponent } from '@aj-boilerplate/shared/ui';
 import { FeatureAnnouncementsApiService } from '@aj-boilerplate/data-access/api-client';
 import type { FeatureAnnouncement } from '@aj-boilerplate/data-access/api-client';
 import { filter, map } from 'rxjs';
+import { AppFooterComponent } from '../app-footer/app-footer';
 import { SidebarComponent } from '../sidebar/sidebar';
 import { TopBarComponent } from '../top-bar/top-bar';
 
@@ -37,7 +38,7 @@ function metaForPath(pathname: string): PageMeta {
   selector: 'app-app-layout',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, SidebarComponent, TopBarComponent, WhatsNewModalComponent],
+  imports: [RouterOutlet, AppFooterComponent, SidebarComponent, TopBarComponent, WhatsNewModalComponent],
   template: `
     <div class="app-shell">
       <app-sidebar [isOpen]="navOpen()" />
@@ -49,6 +50,7 @@ function metaForPath(pathname: string): PageMeta {
         <main class="content">
           <router-outlet />
         </main>
+        <app-footer />
       </div>
     </div>
 

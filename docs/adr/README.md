@@ -20,10 +20,11 @@ true even after the decision is reversed, because it describes a moment.
 | [0010](0010-partial-rtl-without-an-i18n-library.md) | Direction switching without an i18n library — partial RTL, deliberately | Accepted |
 | [0011](0011-scripted-one-way-derivation-for-the-three-repositories.md) | Derivation of the single-stack repositories is a committed one-way script | Accepted |
 | [0012](0012-gateway-session-auth.md) | Sign-in is a gateway session, not a browser token (supersedes the identity part of 0002) | Accepted |
+| [0013](0013-full-suite-before-landing-and-promotion-by-digest.md) | The full suite runs in CI before a commit is proposed, and one image goes to every environment | Accepted |
 
-These twelve record the decisions taken when this boilerplate was built. They are the canonical
-series of `aj-boilerplate-fs`, and **the next free number is `0013`**. If you cloned this to start a
-project, either keep them as history and continue at `0013`, or delete them and start your own
+These thirteen record the decisions taken when this boilerplate was built. They are the canonical
+series of `aj-boilerplate-fs`, and **the next free number is `0014`**. If you cloned this to start a
+project, either keep them as history and continue at `0014`, or delete them and start your own
 series at `0001` — but pick one and be consistent.
 
 **Numbers are never reused or renumbered.** Renumbering an ADR after the fact breaks every

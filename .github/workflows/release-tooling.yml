@@ -1,0 +1,69 @@
+name: Release tooling
+
+# Tests the scripts that decide whether a commit is verified, whether a version may be built, and
+# whether an image may reach staging or prod. They are the gates, so they have a gate of their own.
+# The agent harness in .claude/ has its tests run here too. No cloud credential, no network beyond the checkout: every test uses stubs and throwaway repositories.
+
+on:
+  pull_request:
+    paths:
+      - 'eng/**'
+      - 'VERSION'
+      - '.claude/**'
+      - 'infra/gcp/scripts/**'
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - 'eng/**'
+      - 'VERSION'
+      - '.claude/**'
+      - 'infra/gcp/scripts/**'
+      - '.github/workflows/**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-tooling-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Script tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run every script test
+        shell: bash
+        run: bash eng/test-all.sh
+
+  # The hooks and tools of the agent harness decide what may be pushed, read and reported, so a
+  # broken one is a guard that is silently off.
+  harness:
+    name: Harness tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # A missing folder and an empty run are both failures: "no tests" must not read as "all passed".
+      - name: Run the .claude tests
+        shell: bash
+        run: |
+          if [ ! -d .claude/tests ]; then
+            echo "::error::.claude/tests does not exist, so no harness test ran."
+            exit 1
+          fi
+          log="$(mktemp)"
+          python3 -I -m unittest discover -s .claude/tests -p 'test_*.py' 2>&1 | tee "$log"
+          ran="$(sed -nE 's/^Ran ([0-9]+) tests?.*/\1/p' "$log" | tail -1)"
+          skipped="$(sed -nE 's/^OK \(.*skipped=([0-9]+).*/\1/p' "$log" | tail -1)"
+          if [ "$(( ${ran:-0} - ${skipped:-0} ))" -le 0 ]; then
+            echo "::error::No harness test ran (found ${ran:-0}, skipped ${skipped:-0})."
+            exit 1
+          fi

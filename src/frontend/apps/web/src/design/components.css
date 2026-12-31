@@ -486,8 +486,17 @@
   height: 14px;
 }
 .content {
+  /* Takes the free height, so the footer sits at the bottom of a short page and after a long one. */
+  flex: 1;
   padding: 28px 32px 60px;
   width: 100%;
+}
+.app-footer {
+  padding: 12px 32px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  /* Not `var(--muted)`: that token is below WCAG 1.4.3's 4.5:1 on this background. See `.s-draft`. */
+  color: #5c5f58;
 }
 
 /* Off-canvas navigation toggle (shown only on narrow viewports). */

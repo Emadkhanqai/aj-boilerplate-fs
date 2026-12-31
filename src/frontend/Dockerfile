@@ -44,4 +44,15 @@ ENV AUTH_MODE=gateway \
     API_UPSTREAM=http://api:8080 \
     AUTH_UPSTREAM=http://auth:8080 \
     NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|AUTH_UPSTREAM)$"
+
+# The release this image is, shown in the app's footer (docker/40-env.sh). Pass all three when building a release image;
+# without them the footer says "Local build". See docs/ci-gate-and-releases.md.
+ARG RELEASE_VERSION=
+ARG RELEASE_BUILD=
+ARG RELEASE_COMMIT=
+ENV RELEASE_VERSION=$RELEASE_VERSION \
+    RELEASE_BUILD=$RELEASE_BUILD \
+    RELEASE_COMMIT=$RELEASE_COMMIT
+LABEL org.opencontainers.image.version=$RELEASE_VERSION \
+      org.opencontainers.image.revision=$RELEASE_COMMIT
 EXPOSE 80

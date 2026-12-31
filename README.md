@@ -201,13 +201,16 @@ Go deeper: [docs/auth/](docs/auth/README.md) · [setup](docs/auth/setup.md) ·
 │   ├── adr/               architecture decision records
 │   ├── api/               how the OpenAPI contract is produced and consumed
 │   ├── specs/ · incidents/ · handoff/
+│   ├── ci-gate-and-releases.md    the CI gate, versions, and how a build reaches production
 │   └── architecture.md · onboarding.md · workflow.md · upgrading.md · definition-of-done.md
 ├── infra/
 │   ├── keycloak/          the DEV-ONLY realm the local stack imports
 │   ├── gcp/               Terraform: Cloud Run (API), Cloud SQL, Memorystore, Secret Manager
 │   └── azure/             Bicep: Container Apps (API), Azure SQL, Cache for Redis, Key Vault
 ├── .claude/               agents, commands, hooks, standards, templates
-├── .github/workflows/     backend-ci · frontend-ci · supply-chain · deploy
+├── .github/workflows/     backend-ci · frontend-ci · verify · release-tooling · supply-chain · deploy
+├── eng/                   the CI gate and the version scripts (docs/ci-gate-and-releases.md)
+├── VERSION                the version, and the only place it is written
 └── scripts/               derive.sh (builds the single-stack repositories) · generate-openapi
 ```
 
@@ -354,6 +357,10 @@ All three share `.claude/`, `docs/`, `.gitignore`, and `.editorconfig`.
 
 ## CI configuration
 
+**Before you open a pull request, run `eng/verify.sh`.** It runs the full CI on your exact commit and says
+whether it passed. That, versions, and how one image travels from dev to production are described in
+[docs/ci-gate-and-releases.md](docs/ci-gate-and-releases.md).
+
 The workflows in `.github/workflows/` need the following repository settings. They are **not**
 included and CI will not pass until you provide them. Cloud authentication uses GitHub OIDC —
 there are no long-lived cloud credentials in any workflow, and none should ever be added.
@@ -366,7 +373,7 @@ there are no long-lived cloud credentials in any workflow, and none should ever 
 | `SONAR_HOST_URL` | backend CI | Your SonarQube server URL. **The quality-gate job skips itself while this is unset** — see the comment in `backend-ci.yml` and remove the guard once you have a server. |
 | `SONAR_PROJECT_KEY` | backend CI | The project key on that server |
 | `SONAR_PROJECT_KEY_FRONTEND` | frontend CI | A **separate** key from the backend's. Community Build holds one analysis per project, so two scanners sharing a key overwrite each other. |
-| `API_IMAGE` | deploy | Container image for the API, tag or digest |
+| `API_IMAGE` | deploy | Container image for the API, tag or digest. On Google Cloud only dev reads it; staging and prod run the digest dev ran |
 | `NAME_PREFIX` | deploy (gcp) | Short resource-name prefix, 12 characters or fewer |
 | `GCP_PROJECT_ID` · `GCP_REGION` | deploy (gcp) | Target project and region |
 | `TF_STATE_BUCKET` | deploy (gcp) | Existing GCS bucket holding Terraform state |
@@ -391,7 +398,8 @@ first deployment is run locally and the resulting values become the secrets abov
 
 **Environments** — create `dev`, `staging`, and `prod` under *Settings → Environments*. Add
 required reviewers to `staging` and `prod`. Those protection rules **are** the approval gates in
-`deploy.yml`; without them it promotes straight to production unreviewed. The `migrate` job runs
+`deploy.yml`. Without them, a merge goes to staging unreviewed on both clouds, and on Azure straight on to
+production; on Google Cloud production also waits for a release tag. The `migrate` job runs
 under the same protection, because the schema change is the part you cannot roll back.
 
 **Also enable** *Settings → Code security*: Dependabot security updates (`.github/dependabot.yml`

@@ -208,7 +208,9 @@ from repository variables, and there is no `.tfvars` file at all.
 
 ## The images and the deploy workflow
 
-Three images are built from the commit being deployed:
+Three images are built from the commit being deployed, **in dev only**. Staging and prod copy them, by
+digest, from the environment below and never build; production also waits for the release tag. See
+[docs/ci-gate-and-releases.md](../../docs/ci-gate-and-releases.md).
 
 | Image | Built from | Notes |
 |---|---|---|
@@ -216,13 +218,15 @@ Three images are built from the commit being deployed:
 | `auth-migrate` | the same Dockerfile, `--target build` | the only stage that carries `dotnet-ef`; the runtime image cannot migrate |
 | `web` | `src/frontend/Dockerfile` | the SPA and the nginx gateway |
 
-The API image is **not** built by the workflow: `API_IMAGE` is a variable you set, as before.
+The API image is **not** built by the workflow: `API_IMAGE` is a variable you set, and dev runs it. Staging
+and prod run the digest dev reported, from the same registry, whatever `API_IMAGE` says by then.
 
 `.github/workflows/deploy-environment.yml` (the `gcp` job) rolls an environment out in this order,
 and the order is the design:
 
 1. **registry**, so the images have somewhere to go;
-2. **images** built and pushed, and their digests kept;
+2. **images** built and pushed (dev) or copied from the environment below (`scripts/promote-image.sh`), and
+   their digests kept;
 3. **`auth-migrate`** updated and executed, and the deploy waits for it. A new Auth revision must
    never start against a schema it has not seen. The API's migrations are applied separately, by the
    `migrate` job, from the bundle Backend CI builds;
@@ -231,7 +235,7 @@ and the order is the design:
    sits behind it, so a fault in it is the only thing that changed;
 5. **read-back**: `scripts/readback.sh` reads each live service and fails the deployment unless
    ingress, egress and the VPC connector are as intended, the running revision's image digest equals
-   the digest pushed in step 2 (`auth`, `web`), and `api` and `auth` have no `allUsers` or
+   the digest from step 2 (`auth`, `web`, and above dev `api`), and `api` and `auth` have no `allUsers` or
    `allAuthenticatedUsers` invoker. It prints what it found, including `maxScale`, so the log holds
    the quoted values.
 
