@@ -1,0 +1,31 @@
+{
+  "_comment": "Copy to promotion-gap.config.json and fill it in. List EVERY repository of the product. The fields are explained at the top of promotion-gap.py. It holds real project ids: do not commit it to a public repository.",
+  "region": "<cloud run region>",
+  "environments": [
+    { "name": "dev", "project": "<dev project id>" },
+    { "name": "staging", "project": "<staging project id>" },
+    { "name": "prod", "project": "<prod project id>" }
+  ],
+  "exclude_paths": ["docs", ".github", ".claude"],
+  "commit_from": "tag",
+  "repositories": [
+    {
+      "_comment": "One main line, promoted as an image: this boilerplate's own deploy.yml. The service names follow infra/gcp. Delete a service this repository does not build.",
+      "name": "app",
+      "path": ".",
+      "refs": { "dev": "main", "staging": "deployed", "prod": "deployed" },
+      "services": [
+        { "name": "<name prefix>-{env}-api", "paths": ["src/backend"] },
+        { "name": "<name prefix>-{env}-auth", "paths": ["src/backend"] },
+        { "name": "<name prefix>-{env}-web", "paths": ["src/frontend"] }
+      ]
+    },
+    {
+      "_comment": "A repository with one branch per environment. Delete this entry if you have none.",
+      "name": "other",
+      "path": "../other",
+      "refs": { "dev": "develop", "staging": "staging", "prod": "production" },
+      "services": [{ "name": "<other service>" }]
+    }
+  ]
+}
