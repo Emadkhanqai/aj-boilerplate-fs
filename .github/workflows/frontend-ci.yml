@@ -144,17 +144,13 @@ jobs:
       - name: Lint
         run: npx nx ${{ inputs.full && 'run-many' || 'affected' }} -t lint --parallel=3
 
-      # The `typecheck` target comes from the Nx TypeScript plugin. Where a project does not
-      # define one, type checking is still fully covered by the AOT production build in the
-      # next job — this step reports that honestly rather than silently passing.
+      # `tsc` over the app and everything it imports. NOT `nx run-many -t typecheck`: no project defines
+      # that target, so Nx runs zero tasks and exits 0.
+      #
+      # Two things it does not see: spec files, which its tsconfig excludes, and the inside of an
+      # inline template, which only the Angular compiler reads. The production build covers templates.
       - name: Typecheck
-        run: |
-          if [ -n "$(npx nx show projects --with-target typecheck)" ]; then
-            npx nx run-many -t typecheck --parallel=3
-          else
-            echo "No project defines a 'typecheck' target."
-            echo "Type checking is covered by the Angular AOT production build (see the 'Build' job)."
-          fi
+        run: npm run typecheck
 
       - name: Unit tests with coverage
         run: npx nx ${{ inputs.full && 'run-many' || 'affected' }} -t test --parallel=3 --coverage
@@ -368,7 +364,8 @@ jobs:
   # as PR comments. Branch analysis and PR decoration start at Developer Edition
   # and this boilerplate deliberately does not depend on them. Pull requests are
   # gated by lint, typecheck, tests + coverage, the production build, npm audit,
-  # Playwright, Gitleaks, and CodeQL, plus the local sonar-pre-push hook.
+  # Playwright, Gitleaks, and CodeQL. SonarQube is optional: this job runs only where the project
+  # configured a server, and the local sonar-pre-push hook is off unless SONAR_GATE=1 is set.
   # See .claude/standards/sonarqube.md.
   #
   # SEPARATE PROJECT KEY FROM THE BACKEND, also deliberate: two scanners pushing

@@ -476,14 +476,15 @@ jobs:
   # findings will never appear as PR comments. Branch analysis and PR decoration
   # start at Developer Edition, and this boilerplate deliberately does not depend
   # on them. Pull requests are gated by everything else in this file (format,
-  # build-as-errors, tests + coverage, vulnerable packages, Gitleaks, CodeQL) plus
-  # the local .claude/hooks/sonar-pre-push.sh gate, which blocks a push while any
-  # Blocker/Critical/Major is open. See .claude/standards/sonarqube.md.
+  # build-as-errors, tests + coverage, vulnerable packages, Gitleaks, CodeQL).
+  # SonarQube is optional. The local .claude/hooks/sonar-pre-push.sh hook is off unless SONAR_GATE=1
+  # is set; then it blocks a push while any Blocker/Critical/Major is open. See
+  # .claude/standards/sonarqube.md.
   #
-  # The `vars.SONAR_HOST_URL` half of the guard exists so a fresh clone of the
-  # boilerplate is not permanently red before a SonarQube server has been
-  # configured. REMOVE THAT HALF once you have set SONAR_HOST_URL — a gate that
-  # can silently skip itself is not a gate. Keep the event/ref half.
+  # The `vars.SONAR_HOST_URL` half of the guard is what makes it optional: with no
+  # server configured the job is skipped. If your project relies on SonarQube, REMOVE
+  # THAT HALF once you have set SONAR_HOST_URL — a gate that can silently skip itself
+  # is not a gate. Keep the event/ref half.
   # --------------------------------------------------------------------------
   quality-gate:
     name: SonarQube quality gate
